@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Egg Purchasing Analysis — DMB</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,600;0,9..144,700;1,9..144,300&family=Azeret+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ── Reset ── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+/* ── Tokens ── */
+:root{
+  --bg:       #0d1117;
+  --surface:  #161b22;
+  --card:     #1c2128;
+  --border:   #30363d;
+  --border-subtle: #21262d;
+  --text:     #e6edf3;
+  --text-2:   #7d8590;
+  --text-3:   #484f58;
+  --green:    #3fb950;
+  --red:      #f85149;
+  --mono: 'Azeret Mono', monospace;
+  --serif: 'Fraunces', Georgia, serif;
+}
+
+/* ── Base ── */
+html{ font-size:14px; }
+body{
+  font-family:var(--mono);
+  background:var(--bg);
+  color:var(--text);
+  padding:32px 28px;
+  min-width:1200px;
+  line-height:1.5;
+}
+
+/* ── Report header ── */
+.report-header{
+  display:grid;
+  grid-template-columns:1fr auto;
+  gap:24px;
+  align-items:start;
+  padding:32px 36px;
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:12px;
+  margin-bottom:32px;
+  position:relative;
+  overflow:hidden;
+}
+.report-header::before{
+  content:'';
+  position:absolute;
+  top:-60px; right:-60px;
+  width:260px; height:260px;
+  border-radius:50%;
+  background:radial-gradient(circle, rgba(240,136,62,0.12) 0%, transparent 70%);
+  pointer-events:none;
+}
+.rh-eyebrow{
+  font-size:10px;
+  font-weight:600;
+  letter-spacing:2px;
+  text-transform:uppercase;
+  color:var(--text-2);
+  margin-bottom:10px;
+}
+.rh-title{
+  font-family:var(--serif);
+  font-size:clamp(22px,3.5vw,34px);
+  font-weight:700;
+  line-height:1.1;
+  color:var(--text);
+  margin-bottom:8px;
+}
+.rh-sub{
+  font-size:11px;
+  color:var(--text-2);
+  line-height:1.7;
+}
+.rh-right{
+  text-align:right;
+  font-size:11px;
+  color:var(--text-2);
+  line-height:2;
+  white-space:nowrap;
+}
+.rh-right strong{ color:var(--text); font-weight:600; }
+
+/* ── Alert banner ── */
+.alert{
+  background:rgba(240,136,62,0.07);
+  border:1px solid rgba(240,136,62,0.25);
+  border-left:3px solid #f0883e;
+  border-radius:8px;
+  padding:14px 18px;
+  margin-bottom:32px;
+  font-size:11.5px;
+  color:var(--text-2);
+  line-height:1.8;
+}
+.alert strong{ color:var(--text); font-weight:600; }
+
+/* ── Item section ── */
+.item-section{
+  margin-bottom:52px;
+}
+
+.item-header{
+  display:flex;
+  justify-content:space-between;
+  align-items:flex-end;
+  padding-bottom:12px;
+  border-bottom:1px solid var(--border);
+  margin-bottom:20px;
+  gap:16px;
+  flex-wrap:wrap;
+}
+.item-eyebrow{
+  font-size:10px;
+  font-weight:600;
+  letter-spacing:2px;
+  text-transform:uppercase;
+  color:var(--text-3);
+  margin-bottom:4px;
+}
+.item-title{
+  font-family:var(--serif);
+  font-size:clamp(18px,2.5vw,26px);
+  font-weight:600;
+  color:var(--text);
+  line-height:1.1;
+}
+.item-meta{
+  font-size:11px;
+  color:var(--text-2);
+  white-space:nowrap;
+}
+
+/* ── KPI row ── */
+.kpi-row{
+  display:grid;
+  grid-template-columns:repeat(5,1fr);
+  gap:10px;
+  margin-bottom:16px;
+}
+.kpi-card{
+  background:var(--card);
+  border:1px solid var(--border-subtle);
+  border-top:2px solid var(--accent,#f0883e);
+  border-radius:8px;
+  padding:14px 14px 12px;
+}
+.kpi-label{
+  font-size:9.5px;
+  font-weight:600;
+  text-transform:uppercase;
+  letter-spacing:1px;
+  color:var(--text-2);
+  margin-bottom:6px;
+}
+.kpi-value{
+  font-family:var(--serif);
+  font-size:clamp(18px,2vw,24px);
+  font-weight:700;
+  color:var(--text);
+  line-height:1;
+  margin-bottom:6px;
+}
+.kpi-sub{
+  font-size:9.5px;
+  color:var(--text-3);
+  display:flex;
+  align-items:center;
+  gap:6px;
+  flex-wrap:wrap;
+}
+.kbadge{
+  display:inline-block;
+  padding:1px 7px;
+  border-radius:10px;
+  font-size:9px;
+  font-weight:600;
+}
+.kbadge-up{ background:rgba(248,81,73,0.15); color:var(--red); }
+.kbadge-dn{ background:rgba(63,185,80,0.15); color:var(--green); }
+
+/* ── Charts row (price + volume side by side) ── */
+.charts-row{
+  display:grid;
+  grid-template-columns:3fr 2fr;
+  gap:12px;
+  margin-bottom:12px;
+}
+.chart-panel{
+  background:var(--card);
+  border:1px solid var(--border-subtle);
+  border-radius:8px;
+  padding:16px;
+}
+.chart-area{
+  width:100%;
+  height:160px;
+}
+
+/* ── Detail row (table + side column) ── */
+.detail-row{
+  display:grid;
+  grid-template-columns:1fr 320px;
+  gap:12px;
+}
+.detail-panel{
+  background:var(--card);
+  border:1px solid var(--border-subtle);
+  border-radius:8px;
+  overflow:hidden;
+}
+.detail-side{
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+  min-width:0;
+}
+.side-panel{
+  background:var(--card);
+  border:1px solid var(--border-subtle);
+  border-radius:8px;
+  padding:14px;
+}
+
+/* ── Panel labels ── */
+.panel-label{
+  font-size:10px;
+  font-weight:600;
+  text-transform:uppercase;
+  letter-spacing:1.5px;
+  color:var(--text-2);
+  margin-bottom:12px;
+  padding:12px 16px 0;
+}
+.chart-panel .panel-label,
+.side-panel .panel-label{
+  padding:0;
+}
+.panel-label-sub{
+  font-size:9px;
+  font-weight:400;
+  text-transform:none;
+  letter-spacing:0;
+  color:var(--text-3);
+  margin-left:6px;
+}
+
+/* ── Day bars ── */
+.day-section{ margin-bottom:12px; }
+.day-group-label{
+  font-size:9px;
+  text-transform:uppercase;
+  letter-spacing:1px;
+  color:var(--text-3);
+  margin-bottom:6px;
+}
+.drow{
+  display:flex; align-items:center; gap:8px; margin-bottom:5px;
+}
+.dlbl{ width:28px; font-size:10px; color:var(--text-2); flex-shrink:0; }
+.dtrack{
+  flex:1; height:8px; background:var(--border-subtle);
+  border-radius:3px; overflow:hidden; min-width:0;
+}
+.dfill{ height:100%; border-radius:3px; transition:width .3s; }
+.dct{ font-size:10px; color:var(--text-3); width:22px; text-align:right; flex-shrink:0; }
+
+/* ── Tables ── */
+.table-scroll{ overflow-x:auto; }
+table{ width:100%; border-collapse:collapse; font-size:11.5px; }
+thead th{
+  background:rgba(13,17,23,0.6);
+  font-size:9.5px;
+  font-weight:600;
+  text-transform:uppercase;
+  letter-spacing:0.8px;
+  color:var(--text-2);
+  padding:9px 14px;
+  text-align:left;
+  border-bottom:1px solid var(--border);
+  white-space:nowrap;
+  position:sticky; top:0;
+}
+tbody tr{ border-bottom:1px solid var(--border-subtle); }
+tbody tr:hover{ background:rgba(255,255,255,0.02); }
+tbody td{ padding:7px 14px; }
+td.r{ text-align:right; font-variant-numeric:tabular-nums; }
+td.c{ text-align:center; }
+
+tr.peak-row td{ background:rgba(248,81,73,0.06); color:var(--red); }
+
+.arrow{ font-size:10px; font-weight:700; }
+.arrow.up{ color:var(--red); }
+.arrow.dn{ color:var(--green); }
+
+/* ── Divider between sections ── */
+.section-divider{
+  border:none;
+  border-top:1px solid var(--border);
+  margin:48px 0;
+}
+
+/* ── Footer ── */
+.footer{
+  text-align:center;
+  font-size:10px;
+  color:var(--text-3);
+  margin-top:40px;
+  padding-top:20px;
+  border-top:1px solid var(--border-subtle);
+  line-height:2;
+}
+
+</style>
+</head>
+<body>
+
+<header class="report-header">
+  <div>
+    <div class="rh-eyebrow">Dutch Maid Bakery &nbsp;·&nbsp; Buyer Transition Reference &nbsp;·&nbsp; Jan 2024 – Present</div>
+    <h1 class="rh-title">Egg Purchasing<br>Analysis</h1>
+    <div class="rh-sub">
+      Fresh Whole Eggs (2480950) &nbsp;·&nbsp; Liquid Egg Whites (2480973)<br>
+      Source: DMB PO Register — all quarterly files
+    </div>
+  </div>
+  <div class="rh-right">
+    Generated<br>
+    <strong>August 26, 2026</strong><br><br>
+    Pricing<br>
+    <strong>Weighted avg by qty ordered</strong>
+  </div>
+</header>
+
+<div class="alert">
+  <strong>Buyer handoff note —</strong>
+  Thursday pricing arrives for the following week. POs are submitted same day: typically <strong>4–6 batches for whole eggs</strong>, <strong>1 for egg whites</strong>.
+  Individual whole-egg PO size is consistent (~10,000 units); weekly volume is managed by adjusting the number of POs, not the order size.
+  Deliveries cluster <strong>Wed–Fri</strong> of the following week.
+  The Feb 2025 price spike on both items reflects the avian influenza market disruption.
+</div>
+
+
+<section class="item-section">
+  <div class="item-header">
+    <div class="item-title-group">
+      <div class="item-eyebrow">Item 2480950</div>
+      <h2 class="item-title">Fresh Whole Eggs</h2>
+    </div>
+    <div class="item-meta">
+      Avg 4.0 POs/wk &nbsp;·&nbsp;
+      Avg 41,606 units/wk &nbsp;·&nbsp;
+      Avg 10,402 units/PO
+    </div>
+  </div>
+
+  <!-- KPI Row -->
+  <div class="kpi-row">
+    <div class="kpi-card" style="--accent:#f0883e">
+      <div class="kpi-label">Current Price</div>
+      <div class="kpi-value">$0.4703</div>
+      <div class="kpi-sub">Aug 2026 wtd avg &nbsp;<span class="kbadge kbadge-dn">▼ 62% YoY</span></div>
+    </div>
+    <div class="kpi-card" style="--accent:#f0883e">
+      <div class="kpi-label">Peak on Record</div>
+      <div class="kpi-value">$4.0125</div>
+      <div class="kpi-sub">highest monthly avg</div>
+    </div>
+    <div class="kpi-card" style="--accent:#f0883e">
+      <div class="kpi-label">Current Trough</div>
+      <div class="kpi-value">$0.4020</div>
+      <div class="kpi-sub">lowest monthly avg</div>
+    </div>
+    <div class="kpi-card" style="--accent:#f0883e">
+      <div class="kpi-label">Avg POs / Week</div>
+      <div class="kpi-value">4.0</div>
+      <div class="kpi-sub">across all weeks on record</div>
+    </div>
+    <div class="kpi-card" style="--accent:#f0883e">
+      <div class="kpi-label">Avg Weekly Volume</div>
+      <div class="kpi-value">41,606</div>
+      <div class="kpi-sub">units ordered per week</div>
+    </div>
+  </div>
+
+  <!-- Charts row -->
+  <div class="charts-row">
+    <div class="chart-panel chart-wide">
+      <div class="panel-label">Unit Price History <span class="panel-label-sub">weighted avg by month</span></div>
+      <div class="chart-area">
+        <svg viewBox="0 0 560 160" preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%;display:block"><line x1="44" y1="140.0" x2="552" y2="140.0" stroke="#30363d" stroke-width="0.5"/><text x="41" y="143.0" text-anchor="end" font-size="8" fill="#7d8590" font-family="monospace">$0.40</text><line x1="44" y1="76.0" x2="552" y2="76.0" stroke="#30363d" stroke-width="0.5"/><text x="41" y="79.0" text-anchor="end" font-size="8" fill="#7d8590" font-family="monospace">$2.21</text><line x1="44" y1="12.0" x2="552" y2="12.0" stroke="#30363d" stroke-width="0.5"/><text x="41" y="15.0" text-anchor="end" font-size="8" fill="#7d8590" font-family="monospace">$4.01</text><polygon points="44.0,140 44.0,117.7 60.9,108.0 77.9,108.8 94.8,108.5 111.7,119.8 128.7,102.6 145.6,99.7 162.5,87.4 179.5,95.0 196.4,100.3 213.3,78.7 230.3,73.9 247.2,66.6 264.1,12.0 281.1,47.7 298.0,75.5 314.9,78.3 331.9,92.5 348.8,109.9 365.7,112.1 382.7,115.9 399.6,112.4 416.5,123.8 433.5,138.6 450.4,138.8 467.3,140.0 484.3,139.9 501.2,137.8 518.1,137.8 535.1,137.9 552.0,137.6 552.0,140" fill="#f0883e" opacity="0.12"/><polyline points="44.0,117.7 60.9,108.0 77.9,108.8 94.8,108.5 111.7,119.8 128.7,102.6 145.6,99.7 162.5,87.4 179.5,95.0 196.4,100.3 213.3,78.7 230.3,73.9 247.2,66.6 264.1,12.0 281.1,47.7 298.0,75.5 314.9,78.3 331.9,92.5 348.8,109.9 365.7,112.1 382.7,115.9 399.6,112.4 416.5,123.8 433.5,138.6 450.4,138.8 467.3,140.0 484.3,139.9 501.2,137.8 518.1,137.8 535.1,137.9 552.0,137.6" fill="none" stroke="#f0883e" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="264.1" cy="12.0" r="3" fill="#f0883e" stroke="#161b22" stroke-width="1.5"/><text x="264.1" y="6.0" text-anchor="middle" font-size="7" fill="#f0883e" font-family="monospace">Peak $4.0125</text><circle cx="467.3" cy="140.0" r="3" fill="#f0883e" stroke="#161b22" stroke-width="1.5"/><text x="467.3" y="152.0" text-anchor="middle" font-size="7" fill="#f0883e" font-family="monospace">Low $0.4020</text><circle cx="552.0" cy="137.6" r="3" fill="#f0883e" stroke="#161b22" stroke-width="1.5"/><text x="552.0" y="131.6" text-anchor="middle" font-size="7" fill="#f0883e" font-family="monospace">Current $0.4703</text><text x="44.0" y="157" text-anchor="middle" font-size="7.5" fill="#7d8590" font-family="monospace">Jan'24</text><text x="145.6" y="157" text-anchor="middle" font-size="7.5" fill="#7d8590" font-family="monospace">Jul'24</text><text x="247.2" y="157" text-anchor="middle" font-size="7.5" fill="#7d8590" font-family="monospace">Jan'25</text><text x="433.5" y="157" text-anchor="middle" font-size="7.5" fill="#7d8590" font-family="monospace">Jan'26</text><text x="535.1" y="157" text-anchor="middle" font-size="7.5" fill="#7d8590" font-family="monospace">Jul'26</text></svg>
+      </div>
+    </div>
+    <div class="chart-panel">
+      <div class="panel-label">Monthly Volume <span class="panel-label-sub">units ordered</span></div>
+      <div class="chart-area">
+        <svg viewBox="0 0 560 160" style="width:100%;height:100%;display:block"><rect x="0.5" y="44.3" width="17.1" height="95.7" fill="#f0883e" opacity="0.55" rx="1.5"><title>Jan 2024: 185,000</title></rect><rect x="18.6" y="67.0" width="17.1" height="73.0" fill="#f0883e" opacity="0.55" rx="1.5"><title>Feb 2024: 141,250</title></rect><rect x="36.6" y="36.8" width="17.1" height="103.2" fill="#f0883e" opacity="0.55" rx="1.5"><title>Mar 2024: 199,500</title></rect><rect x="54.7" y="50.5" width="17.1" height="89.5" fill="#f0883e" opacity="0.55" rx="1.5"><title>Apr 2024: 173,000</title></rect><rect x="72.8" y="4.0" width="17.1" height="136.0" fill="#f0883e" opacity="1" rx="1.5"><title>May 2024: 263,000</title></rect><rect x="90.8" y="50.8" width="17.1" height="89.2" fill="#f0883e" opacity="0.55" rx="1.5"><title>Jun 2024: 172,500</title></rect><rect x="108.9" y="34.8" width="17.1" height="105.2" fill="#f0883e" opacity="0.55" rx="1.5"><title>Jul 2024: 203,500</title></rect><rect x="127.0" y="23.4" width="17.1" height="116.6" fill="#f0883e" opacity="0.55" rx="1.5"><title>Aug 2024: 225,500</title></rect><rect x="145.0" y="50.9" width="17.1" height="89.1" fill="#f0883e" opacity="0.55" rx="1.5"><title>Sep 2024: 172,250</title></rect><rect x="163.1" y="44.3" width="17.1" height="95.7" fill="#f0883e" opacity="0.55" rx="1.5"><title>Oct 2024: 185,000</title></rect><rect x="181.1" y="60.9" width="17.1" height="79.1" fill="#f0883e" opacity="0.55" rx="1.5"><title>Nov 2024: 153,000</title></rect><rect x="199.2" y="74.8" width="17.1" height="65.2" fill="#f0883e" opacity="0.55" rx="1.5"><title>Dec 2024: 126,000</title></rect><rect x="217.3" y="49.5" width="17.1" height="90.5" fill="#f0883e" opacity="0.55" rx="1.5"><title>Jan 2025: 175,000</title></rect><rect x="235.3" y="42.0" width="17.1" height="98.0" fill="#f0883e" opacity="0.55" rx="1.5"><title>Feb 2025: 189,500</title></rect><rect x="253.4" y="46.9" width="17.1" height="93.1" fill="#f0883e" opacity="0.55" rx="1.5"><title>Mar 2025: 180,000</title></rect><rect x="271.5" y="66.1" width="17.1" height="73.9" fill="#f0883e" opacity="0.55" rx="1.5"><title>Apr 2025: 143,000</title></rect><rect x="289.5" y="31.4" width="17.1" height="108.6" fill="#f0883e" opacity="0.55" rx="1.5"><title>May 2025: 210,000</title></rect><rect x="307.6" y="55.2" width="17.1" height="84.8" fill="#f0883e" opacity="0.55" rx="1.5"><title>Jun 2025: 164,000</title></rect><rect x="325.7" y="124.5" width="17.1" height="15.5" fill="#f0883e" opacity="0.55" rx="1.5"><title>Aug 2025: 30,000</title></rect><rect x="343.7" y="47.7" width="17.1" height="92.3" fill="#f0883e" opacity="0.55" rx="1.5"><title>Sep 2025: 178,500</title></rect><rect x="361.8" y="36.6" width="17.1" height="103.4" fill="#f0883e" opacity="0.55" rx="1.5"><title>Oct 2025: 200,000</title></rect><rect x="379.9" y="83.6" width="17.1" height="56.4" fill="#f0883e" opacity="0.55" rx="1.5"><title>Nov 2025: 109,000</title></rect><rect x="397.9" y="68.1" width="17.1" height="71.9" fill="#f0883e" opacity="0.55" rx="1.5"><title>Dec 2025: 139,000</title></rect><rect x="416.0" y="42.8" width="17.1" height="97.2" fill="#f0883e" opacity="0.55" rx="1.5"><title>Jan 2026: 188,000</title></rect><rect x="434.0" y="71.7" width="17.1" height="68.3" fill="#f0883e" opacity="0.55" rx="1.5"><title>Feb 2026: 132,000</title></rect><rect x="452.1" y="58.3" width="17.1" height="81.7" fill="#f0883e" opacity="0.55" rx="1.5"><title>Mar 2026: 158,000</title></rect><rect x="470.2" y="36.6" width="17.1" height="103.4" fill="#f0883e" opacity="0.55" rx="1.5"><title>Apr 2026: 200,000</title></rect><rect x="488.2" y="56.7" width="17.1" height="83.3" fill="#f0883e" opacity="0.55" rx="1.5"><title>May 2026: 161,000</title></rect><rect x="506.3" y="44.1" width="17.1" height="95.9" fill="#f0883e" opacity="0.55" rx="1.5"><title>Jun 2026: 185,500</title></rect><rect x="524.4" y="31.4" width="17.1" height="108.6" fill="#f0883e" opacity="0.55" rx="1.5"><title>Jul 2026: 210,000</title></rect><rect x="542.4" y="71.7" width="17.1" height="68.3" fill="#f0883e" opacity="0.55" rx="1.5"><title>Aug 2026: 132,000</title></rect><line x1="0" y1="140" x2="560" y2="140" stroke="#30363d" stroke-width="0.5"/><text x="9.0" y="153.0" text-anchor="middle" font-size="9" fill="#7d8590" font-family="monospace">Jan '24</text><text x="117.4" y="153.0" text-anchor="middle" font-size="9" fill="#7d8590" font-family="monospace">Jul '24</text><text x="225.8" y="153.0" text-anchor="middle" font-size="9" fill="#7d8590" font-family="monospace">Jan '25</text><text x="424.5" y="153.0" text-anchor="middle" font-size="9" fill="#7d8590" font-family="monospace">Jan '26</text><text x="532.9" y="153.0" text-anchor="middle" font-size="9" fill="#7d8590" font-family="monospace">Jul '26</text></svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- Detail row -->
+  <div class="detail-row">
+    <!-- Monthly table -->
+    <div class="detail-panel detail-wide">
+      <div class="panel-label">Monthly Detail</div>
+      <div class="table-scroll">
+        <table>
+          <thead><tr>
+            <th>Month</th><th class="r">POs</th><th class="r">Units Ordered</th>
+            <th class="r">Avg / PO</th><th class="r">Avg Unit Price</th><th>MoM Price</th>
+          </tr></thead>
+          <tbody><tr><td>Jan 2024</td><td class="r">16</td><td class="r">185,000</td><td class="r">11,562</td><td class="r">$1.0299</td><td></td></tr><tr><td>Feb 2024</td><td class="r">13</td><td class="r">141,250</td><td class="r">10,865</td><td class="r">$1.3046</td><td><span class="arrow up">▲ $0.2747</span></td></tr><tr><td>Mar 2024</td><td class="r">19</td><td class="r">199,500</td><td class="r">10,500</td><td class="r">$1.2833</td><td><span class="arrow dn">▼ $0.0213</span></td></tr><tr><td>Apr 2024</td><td class="r">17</td><td class="r">173,000</td><td class="r">10,176</td><td class="r">$1.2901</td><td><span class="arrow up">▲ $0.0068</span></td></tr><tr><td>May 2024</td><td class="r">24</td><td class="r">263,000</td><td class="r">10,958</td><td class="r">$0.9724</td><td><span class="arrow dn">▼ $0.3178</span></td></tr><tr><td>Jun 2024</td><td class="r">12</td><td class="r">172,500</td><td class="r">14,375</td><td class="r">$1.4557</td><td><span class="arrow up">▲ $0.4833</span></td></tr><tr><td>Jul 2024</td><td class="r">18</td><td class="r">203,500</td><td class="r">11,306</td><td class="r">$1.5400</td><td><span class="arrow up">▲ $0.0843</span></td></tr><tr><td>Aug 2024</td><td class="r">19</td><td class="r">225,500</td><td class="r">11,868</td><td class="r">$1.8856</td><td><span class="arrow up">▲ $0.3456</span></td></tr><tr><td>Sep 2024</td><td class="r">18</td><td class="r">172,250</td><td class="r">9,569</td><td class="r">$1.6718</td><td><span class="arrow dn">▼ $0.2138</span></td></tr><tr><td>Oct 2024</td><td class="r">17</td><td class="r">185,000</td><td class="r">10,882</td><td class="r">$1.5220</td><td><span class="arrow dn">▼ $0.1498</span></td></tr><tr><td>Nov 2024</td><td class="r">14</td><td class="r">153,000</td><td class="r">10,929</td><td class="r">$2.1307</td><td><span class="arrow up">▲ $0.6087</span></td></tr><tr><td>Dec 2024</td><td class="r">12</td><td class="r">126,000</td><td class="r">10,500</td><td class="r">$2.2653</td><td><span class="arrow up">▲ $0.1346</span></td></tr><tr><td>Jan 2025</td><td class="r">17</td><td class="r">175,000</td><td class="r">10,294</td><td class="r">$2.4733</td><td><span class="arrow up">▲ $0.2080</span></td></tr><tr class="peak-row"><td>Feb 2025</td><td class="r">16</td><td class="r">189,500</td><td class="r">11,844</td><td class="r">$4.0125</td><td><span class="arrow up">▲ $1.5392</span></td></tr><tr><td>Mar 2025</td><td class="r">18</td><td class="r">180,000</td><td class="r">10,000</td><td class="r">$3.0047</td><td><span class="arrow dn">▼ $1.0078</span></td></tr><tr><td>Apr 2025</td><td class="r">15</td><td class="r">143,000</td><td class="r">9,533</td><td class="r">$2.2224</td><td><span class="arrow dn">▼ $0.7823</span></td></tr><tr><td>May 2025</td><td class="r">20</td><td class="r">210,000</td><td class="r">10,500</td><td class="r">$2.1438</td><td><span class="arrow dn">▼ $0.0786</span></td></tr><tr><td>Jun 2025</td><td class="r">16</td><td class="r">164,000</td><td class="r">10,250</td><td class="r">$1.7410</td><td><span class="arrow dn">▼ $0.4028</span></td></tr><tr><td>Aug 2025</td><td class="r">3</td><td class="r">30,000</td><td class="r">10,000</td><td class="r">$1.2500</td><td><span class="arrow dn">▼ $0.4910</span></td></tr><tr><td>Sep 2025</td><td class="r">17</td><td class="r">178,500</td><td class="r">10,500</td><td class="r">$1.1898</td><td><span class="arrow dn">▼ $0.0602</span></td></tr><tr><td>Oct 2025</td><td class="r">20</td><td class="r">200,000</td><td class="r">10,000</td><td class="r">$1.0825</td><td><span class="arrow dn">▼ $0.1073</span></td></tr><tr><td>Nov 2025</td><td class="r">11</td><td class="r">109,000</td><td class="r">9,909</td><td class="r">$1.1797</td><td><span class="arrow up">▲ $0.0972</span></td></tr><tr><td>Dec 2025</td><td class="r">14</td><td class="r">139,000</td><td class="r">9,929</td><td class="r">$0.8586</td><td><span class="arrow dn">▼ $0.3212</span></td></tr><tr><td>Jan 2026</td><td class="r">19</td><td class="r">188,000</td><td class="r">9,895</td><td class="r">$0.4402</td><td><span class="arrow dn">▼ $0.4183</span></td></tr><tr><td>Feb 2026</td><td class="r">13</td><td class="r">132,000</td><td class="r">10,154</td><td class="r">$0.4371</td><td><span class="arrow dn">▼ $0.0031</span></td></tr><tr><td>Mar 2026</td><td class="r">17</td><td class="r">158,000</td><td class="r">9,294</td><td class="r">$0.4020</td><td><span class="arrow dn">▼ $0.0351</span></td></tr><tr><td>Apr 2026</td><td class="r">21</td><td class="r">200,000</td><td class="r">9,524</td><td class="r">$0.4036</td><td><span class="arrow up">▲ $0.0016</span></td></tr><tr><td>May 2026</td><td class="r">15</td><td class="r">161,000</td><td class="r">10,733</td><td class="r">$0.4651</td><td><span class="arrow up">▲ $0.0615</span></td></tr><tr><td>Jun 2026</td><td class="r">18</td><td class="r">185,500</td><td class="r">10,306</td><td class="r">$0.4628</td><td><span class="arrow dn">▼ $0.0023</span></td></tr><tr><td>Jul 2026</td><td class="r">24</td><td class="r">210,000</td><td class="r">8,750</td><td class="r">$0.4602</td><td><span class="arrow dn">▼ $0.0026</span></td></tr><tr><td>Aug 2026</td><td class="r">15</td><td class="r">132,000</td><td class="r">8,800</td><td class="r">$0.4703</td><td><span class="arrow up">▲ $0.0101</span></td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Right column: days + vendor + recent weeks -->
+    <div class="detail-side">
+      <div class="side-panel">
+        <div class="panel-label">Order &amp; Delivery Days</div>
+        <div class="day-section"><div class="day-group-label">PO Created</div><div class="drow">
+          <span class="dlbl">Mon</span>
+          <div class="dtrack"><div class="dfill" style="width:0%;background:#f0883e"></div></div>
+          <span class="dct">1</span>
+        </div><div class="drow">
+          <span class="dlbl">Tue</span>
+          <div class="dtrack"><div class="dfill" style="width:1%;background:#f0883e"></div></div>
+          <span class="dct">7</span>
+        </div><div class="drow">
+          <span class="dlbl">Wed</span>
+          <div class="dtrack"><div class="dfill" style="width:6%;background:#f0883e"></div></div>
+          <span class="dct">28</span>
+        </div><div class="drow">
+          <span class="dlbl">Thu</span>
+          <div class="dtrack"><div class="dfill" style="width:79%;background:#f0883e"></div></div>
+          <span class="dct">401</span>
+        </div><div class="drow">
+          <span class="dlbl">Fri</span>
+          <div class="dtrack"><div class="dfill" style="width:14%;background:#f0883e"></div></div>
+          <span class="dct">71</span>
+        </div><div class="drow">
+          <span class="dlbl">Sat</span>
+          <div class="dtrack"><div class="dfill" style="width:0%;background:#f0883e"></div></div>
+          <span class="dct">0</span>
+        </div><div class="drow">
+          <span class="dlbl">Sun</span>
+          <div class="dtrack"><div class="dfill" style="width:0%;background:#f0883e"></div></div>
+          <span class="dct">0</span>
+        </div></div>
+        <div class="day-section"><div class="day-group-label">Received</div><div class="drow">
+          <span class="dlbl">Mon</span>
+          <div class="dtrack"><div class="dfill" style="width:16%;background:#d4711e"></div></div>
+          <span class="dct">78</span>
+        </div><div class="drow">
+          <span class="dlbl">Tue</span>
+          <div class="dtrack"><div class="dfill" style="width:18%;background:#d4711e"></div></div>
+          <span class="dct">88</span>
+        </div><div class="drow">
+          <span class="dlbl">Wed</span>
+          <div class="dtrack"><div class="dfill" style="width:20%;background:#d4711e"></div></div>
+          <span class="dct">102</span>
+        </div><div class="drow">
+          <span class="dlbl">Thu</span>
+          <div class="dtrack"><div class="dfill" style="width:23%;background:#d4711e"></div></div>
+          <span class="dct">116</span>
+        </div><div class="drow">
+          <span class="dlbl">Fri</span>
+          <div class="dtrack"><div class="dfill" style="width:23%;background:#d4711e"></div></div>
+          <span class="dct">115</span>
+        </div><div class="drow">
+          <span class="dlbl">Sat</span>
+          <div class="dtrack"><div class="dfill" style="width:0%;background:#d4711e"></div></div>
+          <span class="dct">0</span>
+        </div><div class="drow">
+          <span class="dlbl">Sun</span>
+          <div class="dtrack"><div class="dfill" style="width:0%;background:#d4711e"></div></div>
+          <span class="dct">1</span>
+        </div></div>
+      </div>
+      <div class="side-panel">
+        <div class="panel-label">Vendor Split</div>
+        <svg viewBox="0 0 280 120" preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%;display:block"><path d="M60.00,10.00 A50,50 0 1,1 10.30,65.50 L30.18,63.30 A30,30 0 1,0 60.00,30.00 Z" fill="#f0883e"><title>Imondi Foods: 3,870,250 (73%)</title></path><path d="M10.30,65.50 A50,50 0 0,1 32.90,17.98 L43.74,34.79 A30,30 0 0,0 30.18,63.30 Z" fill="#d4711e"><title>Newburg Egg: 932,000 (18%)</title></path><path d="M32.90,17.98 A50,50 0 0,1 60.00,10.00 L60.00,30.00 A30,30 0 0,0 43.74,34.79 Z" fill="#f5a623"><title>Siegel Egg Co, LLC: 481,750 (9%)</title></path><rect x="130" y="19" width="10" height="10" rx="2" fill="#f0883e"/><text x="145" y="28" font-size="9" fill="#e6edf3" font-family="sans-serif">Imondi Foods</text><text x="145" y="39" font-size="8" fill="#7d8590" font-family="monospace">73% · 3870K units</text><rect x="130" y="41" width="10" height="10" rx="2" fill="#d4711e"/><text x="145" y="50" font-size="9" fill="#e6edf3" font-family="sans-serif">Newburg Egg</text><text x="145" y="61" font-size="8" fill="#7d8590" font-family="monospace">18% · 932K units</text><rect x="130" y="63" width="10" height="10" rx="2" fill="#f5a623"/><text x="145" y="72" font-size="9" fill="#e6edf3" font-family="sans-serif">Siegel Egg Co, LLC</text><text x="145" y="83" font-size="8" fill="#7d8590" font-family="monospace">9% · 482K units</text></svg>
+      </div>
+      <div class="side-panel">
+        <div class="panel-label">Last 10 Weeks</div>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Week</th><th class="r">POs</th><th class="r">Qty</th><th class="r">Price</th><th class="c">Created</th></tr></thead>
+            <tbody><tr><td>Wk of Jun 15</td><td class="r">3</td><td class="r">24,000</td><td class="r">$0.4633</td><td class="c">Thu</td></tr><tr><td>Wk of Jun 22</td><td class="r">4</td><td class="r">34,000</td><td class="r">$0.4612</td><td class="c">Thu</td></tr><tr><td>Wk of Jun 29</td><td class="r">4</td><td class="r">34,000</td><td class="r">$0.4224</td><td class="c">Wed, Thu</td></tr><tr><td>Wk of Jul 06</td><td class="r">5</td><td class="r">44,000</td><td class="r">$0.4036</td><td class="c">Thu</td></tr><tr><td>Wk of Jul 13</td><td class="r">4</td><td class="r">34,000</td><td class="r">$0.4624</td><td class="c">Thu</td></tr><tr><td>Wk of Jul 20</td><td class="r">6</td><td class="r">54,000</td><td class="r">$0.4933</td><td class="c">Wed, Thu</td></tr><tr><td>Wk of Jul 27</td><td class="r">5</td><td class="r">44,000</td><td class="r">$0.5036</td><td class="c">Thu</td></tr><tr><td>Wk of Aug 03</td><td class="r">5</td><td class="r">44,000</td><td class="r">$0.5036</td><td class="c">Thu</td></tr><tr><td>Wk of Aug 10</td><td class="r">5</td><td class="r">44,000</td><td class="r">$0.4536</td><td class="c">Thu</td></tr><tr><td>Wk of Aug 17</td><td class="r">5</td><td class="r">44,000</td><td class="r">$0.4536</td><td class="c">Thu</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+<hr class="section-divider">
+
+<section class="item-section">
+  <div class="item-header">
+    <div class="item-title-group">
+      <div class="item-eyebrow">Item 2480973</div>
+      <h2 class="item-title">Liquid Egg Whites</h2>
+    </div>
+    <div class="item-meta">
+      Avg 1.2 POs/wk &nbsp;·&nbsp;
+      Avg 11,940 units/wk &nbsp;·&nbsp;
+      Avg 9,950 units/PO
+    </div>
+  </div>
+
+  <!-- KPI Row -->
+  <div class="kpi-row">
+    <div class="kpi-card" style="--accent:#58a6ff">
+      <div class="kpi-label">Current Price</div>
+      <div class="kpi-value">$0.4900</div>
+      <div class="kpi-sub">Aug 2026 wtd avg &nbsp;</div>
+    </div>
+    <div class="kpi-card" style="--accent:#58a6ff">
+      <div class="kpi-label">Peak on Record</div>
+      <div class="kpi-value">$3.5318</div>
+      <div class="kpi-sub">highest monthly avg</div>
+    </div>
+    <div class="kpi-card" style="--accent:#58a6ff">
+      <div class="kpi-label">Current Trough</div>
+      <div class="kpi-value">$0.4560</div>
+      <div class="kpi-sub">lowest monthly avg</div>
+    </div>
+    <div class="kpi-card" style="--accent:#58a6ff">
+      <div class="kpi-label">Avg POs / Week</div>
+      <div class="kpi-value">1.2</div>
+      <div class="kpi-sub">across all weeks on record</div>
+    </div>
+    <div class="kpi-card" style="--accent:#58a6ff">
+      <div class="kpi-label">Avg Weekly Volume</div>
+      <div class="kpi-value">11,940</div>
+      <div class="kpi-sub">units ordered per week</div>
+    </div>
+  </div>
+
+  <!-- Charts row -->
+  <div class="charts-row">
+    <div class="chart-panel chart-wide">
+      <div class="panel-label">Unit Price History <span class="panel-label-sub">weighted avg by month</span></div>
+      <div class="chart-area">
+        <svg viewBox="0 0 560 160" preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%;display:block"><line x1="44" y1="140.0" x2="552" y2="140.0" stroke="#30363d" stroke-width="0.5"/><text x="41" y="143.0" text-anchor="end" font-size="8" fill="#7d8590" font-family="monospace">$0.46</text><line x1="44" y1="76.0" x2="552" y2="76.0" stroke="#30363d" stroke-width="0.5"/><text x="41" y="79.0" text-anchor="end" font-size="8" fill="#7d8590" font-family="monospace">$1.99</text><line x1="44" y1="12.0" x2="552" y2="12.0" stroke="#30363d" stroke-width="0.5"/><text x="41" y="15.0" text-anchor="end" font-size="8" fill="#7d8590" font-family="monospace">$3.53</text><polygon points="44.0,140 44.0,113.0 61.5,109.5 79.0,111.1 96.6,111.1 114.1,114.7 131.6,112.0 149.1,110.5 166.6,93.6 184.1,102.8 201.7,106.3 219.2,104.9 236.7,98.6 254.2,80.2 271.7,12.0 289.2,62.2 306.8,69.4 324.3,77.8 341.8,83.7 359.3,108.5 376.8,111.6 394.3,109.5 411.9,117.6 429.4,131.6 446.9,130.2 464.4,133.0 481.9,140.0 499.4,139.0 517.0,138.5 534.5,137.5 552.0,138.6 552.0,140" fill="#58a6ff" opacity="0.12"/><polyline points="44.0,113.0 61.5,109.5 79.0,111.1 96.6,111.1 114.1,114.7 131.6,112.0 149.1,110.5 166.6,93.6 184.1,102.8 201.7,106.3 219.2,104.9 236.7,98.6 254.2,80.2 271.7,12.0 289.2,62.2 306.8,69.4 324.3,77.8 341.8,83.7 359.3,108.5 376.8,111.6 394.3,109.5 411.9,117.6 429.4,131.6 446.9,130.2 464.4,133.0 481.9,140.0 499.4,139.0 517.0,138.5 534.5,137.5 552.0,138.6" fill="none" stroke="#58a6ff" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="271.7" cy="12.0" r="3" fill="#58a6ff" stroke="#161b22" stroke-width="1.5"/><text x="271.7" y="6.0" text-anchor="middle" font-size="7" fill="#58a6ff" font-family="monospace">Peak $3.5318</text><circle cx="481.9" cy="140.0" r="3" fill="#58a6ff" stroke="#161b22" stroke-width="1.5"/><text x="481.9" y="152.0" text-anchor="middle" font-size="7" fill="#58a6ff" font-family="monospace">Low $0.4560</text><circle cx="552.0" cy="138.6" r="3" fill="#58a6ff" stroke="#161b22" stroke-width="1.5"/><text x="552.0" y="132.6" text-anchor="middle" font-size="7" fill="#58a6ff" font-family="monospace">Current $0.4900</text><text x="44.0" y="157" text-anchor="middle" font-size="7.5" fill="#7d8590" font-family="monospace">Jan'24</text><text x="149.1" y="157" text-anchor="middle" font-size="7.5" fill="#7d8590" font-family="monospace">Jul'24</text><text x="254.2" y="157" text-anchor="middle" font-size="7.5" fill="#7d8590" font-family="monospace">Jan'25</text><text x="429.4" y="157" text-anchor="middle" font-size="7.5" fill="#7d8590" font-family="monospace">Jan'26</text><text x="534.5" y="157" text-anchor="middle" font-size="7.5" fill="#7d8590" font-family="monospace">Jul'26</text></svg>
+      </div>
+    </div>
+    <div class="chart-panel">
+      <div class="panel-label">Monthly Volume <span class="panel-label-sub">units ordered</span></div>
+      <div class="chart-area">
+        <svg viewBox="0 0 560 160" style="width:100%;height:100%;display:block"><rect x="0.5" y="53.5" width="17.7" height="86.5" fill="#58a6ff" opacity="0.55" rx="1.5"><title>Jan 2024: 42,000</title></rect><rect x="19.2" y="69.9" width="17.7" height="70.1" fill="#58a6ff" opacity="0.55" rx="1.5"><title>Feb 2024: 34,000</title></rect><rect x="37.8" y="49.3" width="17.7" height="90.7" fill="#58a6ff" opacity="0.55" rx="1.5"><title>Mar 2024: 44,000</title></rect><rect x="56.5" y="24.6" width="17.7" height="115.4" fill="#58a6ff" opacity="0.55" rx="1.5"><title>Apr 2024: 56,000</title></rect><rect x="75.2" y="8.1" width="17.7" height="131.9" fill="#58a6ff" opacity="0.55" rx="1.5"><title>May 2024: 64,000</title></rect><rect x="93.8" y="98.8" width="17.7" height="41.2" fill="#58a6ff" opacity="0.55" rx="1.5"><title>Jun 2024: 20,000</title></rect><rect x="112.5" y="24.6" width="17.7" height="115.4" fill="#58a6ff" opacity="0.55" rx="1.5"><title>Jul 2024: 56,000</title></rect><rect x="131.2" y="65.8" width="17.7" height="74.2" fill="#58a6ff" opacity="0.55" rx="1.5"><title>Aug 2024: 36,000</title></rect><rect x="149.8" y="57.6" width="17.7" height="82.4" fill="#58a6ff" opacity="0.55" rx="1.5"><title>Sep 2024: 40,000</title></rect><rect x="168.5" y="24.6" width="17.7" height="115.4" fill="#58a6ff" opacity="0.55" rx="1.5"><title>Oct 2024: 56,000</title></rect><rect x="187.2" y="90.5" width="17.7" height="49.5" fill="#58a6ff" opacity="0.55" rx="1.5"><title>Nov 2024: 24,000</title></rect><rect x="205.8" y="74.1" width="17.7" height="65.9" fill="#58a6ff" opacity="0.55" rx="1.5"><title>Dec 2024: 32,000</title></rect><rect x="224.5" y="32.8" width="17.7" height="107.2" fill="#58a6ff" opacity="0.55" rx="1.5"><title>Jan 2025: 52,000</title></rect><rect x="243.2" y="49.3" width="17.7" height="90.7" fill="#58a6ff" opacity="0.55" rx="1.5"><title>Feb 2025: 44,000</title></rect><rect x="261.8" y="57.6" width="17.7" height="82.4" fill="#58a6ff" opacity="0.55" rx="1.5"><title>Mar 2025: 40,000</title></rect><rect x="280.5" y="4.0" width="17.7" height="136.0" fill="#58a6ff" opacity="1" rx="1.5"><title>Apr 2025: 66,000</title></rect><rect x="299.2" y="115.3" width="17.7" height="24.7" fill="#58a6ff" opacity="0.55" rx="1.5"><title>May 2025: 12,000</title></rect><rect x="317.8" y="57.6" width="17.7" height="82.4" fill="#58a6ff" opacity="0.55" rx="1.5"><title>Jun 2025: 40,000</title></rect><rect x="336.5" y="74.1" width="17.7" height="65.9" fill="#58a6ff" opacity="0.55" rx="1.5"><title>Sep 2025: 32,000</title></rect><rect x="355.2" y="16.4" width="17.7" height="123.6" fill="#58a6ff" opacity="0.55" rx="1.5"><title>Oct 2025: 60,000</title></rect><rect x="373.8" y="131.8" width="17.7" height="8.2" fill="#58a6ff" opacity="0.55" rx="1.5"><title>Nov 2025: 4,000</title></rect><rect x="392.5" y="61.7" width="17.7" height="78.3" fill="#58a6ff" opacity="0.55" rx="1.5"><title>Dec 2025: 38,000</title></rect><rect x="411.2" y="65.8" width="17.7" height="74.2" fill="#58a6ff" opacity="0.55" rx="1.5"><title>Jan 2026: 36,000</title></rect><rect x="429.8" y="57.6" width="17.7" height="82.4" fill="#58a6ff" opacity="0.55" rx="1.5"><title>Feb 2026: 40,000</title></rect><rect x="448.5" y="74.1" width="17.7" height="65.9" fill="#58a6ff" opacity="0.55" rx="1.5"><title>Mar 2026: 32,000</title></rect><rect x="467.2" y="16.4" width="17.7" height="123.6" fill="#58a6ff" opacity="0.55" rx="1.5"><title>Apr 2026: 60,000</title></rect><rect x="485.8" y="65.8" width="17.7" height="74.2" fill="#58a6ff" opacity="0.55" rx="1.5"><title>May 2026: 36,000</title></rect><rect x="504.5" y="74.1" width="17.7" height="65.9" fill="#58a6ff" opacity="0.55" rx="1.5"><title>Jun 2026: 32,000</title></rect><rect x="523.2" y="57.6" width="17.7" height="82.4" fill="#58a6ff" opacity="0.55" rx="1.5"><title>Jul 2026: 40,000</title></rect><rect x="541.8" y="86.4" width="17.7" height="53.6" fill="#58a6ff" opacity="0.55" rx="1.5"><title>Aug 2026: 26,000</title></rect><line x1="0" y1="140" x2="560" y2="140" stroke="#30363d" stroke-width="0.5"/><text x="9.3" y="153.0" text-anchor="middle" font-size="9" fill="#7d8590" font-family="monospace">Jan '24</text><text x="121.3" y="153.0" text-anchor="middle" font-size="9" fill="#7d8590" font-family="monospace">Jul '24</text><text x="233.3" y="153.0" text-anchor="middle" font-size="9" fill="#7d8590" font-family="monospace">Jan '25</text><text x="420.0" y="153.0" text-anchor="middle" font-size="9" fill="#7d8590" font-family="monospace">Jan '26</text><text x="532.0" y="153.0" text-anchor="middle" font-size="9" fill="#7d8590" font-family="monospace">Jul '26</text></svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- Detail row -->
+  <div class="detail-row">
+    <!-- Monthly table -->
+    <div class="detail-panel detail-wide">
+      <div class="panel-label">Monthly Detail</div>
+      <div class="table-scroll">
+        <table>
+          <thead><tr>
+            <th>Month</th><th class="r">POs</th><th class="r">Units Ordered</th>
+            <th class="r">Avg / PO</th><th class="r">Avg Unit Price</th><th>MoM Price</th>
+          </tr></thead>
+          <tbody><tr><td>Jan 2024</td><td class="r">5</td><td class="r">42,000</td><td class="r">8,400</td><td class="r">$1.1052</td><td></td></tr><tr><td>Feb 2024</td><td class="r">4</td><td class="r">34,000</td><td class="r">8,500</td><td class="r">$1.1888</td><td><span class="arrow up">▲ $0.0836</span></td></tr><tr><td>Mar 2024</td><td class="r">4</td><td class="r">44,000</td><td class="r">11,000</td><td class="r">$1.1500</td><td><span class="arrow dn">▼ $0.0388</span></td></tr><tr><td>Apr 2024</td><td class="r">6</td><td class="r">56,000</td><td class="r">9,333</td><td class="r">$1.1500</td><td><span class="arrow up">▲ $0.0000</span></td></tr><tr><td>May 2024</td><td class="r">5</td><td class="r">64,000</td><td class="r">12,800</td><td class="r">$1.0650</td><td><span class="arrow dn">▼ $0.0850</span></td></tr><tr><td>Jun 2024</td><td class="r">2</td><td class="r">20,000</td><td class="r">10,000</td><td class="r">$1.1280</td><td><span class="arrow up">▲ $0.0630</span></td></tr><tr><td>Jul 2024</td><td class="r">6</td><td class="r">56,000</td><td class="r">9,333</td><td class="r">$1.1657</td><td><span class="arrow up">▲ $0.0377</span></td></tr><tr><td>Aug 2024</td><td class="r">5</td><td class="r">36,000</td><td class="r">7,200</td><td class="r">$1.5711</td><td><span class="arrow up">▲ $0.4054</span></td></tr><tr><td>Sep 2024</td><td class="r">4</td><td class="r">40,000</td><td class="r">10,000</td><td class="r">$1.3500</td><td><span class="arrow dn">▼ $0.2211</span></td></tr><tr><td>Oct 2024</td><td class="r">6</td><td class="r">56,000</td><td class="r">9,333</td><td class="r">$1.2657</td><td><span class="arrow dn">▼ $0.0843</span></td></tr><tr><td>Nov 2024</td><td class="r">2</td><td class="r">24,000</td><td class="r">12,000</td><td class="r">$1.3000</td><td><span class="arrow up">▲ $0.0343</span></td></tr><tr><td>Dec 2024</td><td class="r">3</td><td class="r">32,000</td><td class="r">10,667</td><td class="r">$1.4500</td><td><span class="arrow up">▲ $0.1500</span></td></tr><tr><td>Jan 2025</td><td class="r">4</td><td class="r">52,000</td><td class="r">13,000</td><td class="r">$1.8938</td><td><span class="arrow up">▲ $0.4438</span></td></tr><tr class="peak-row"><td>Feb 2025</td><td class="r">5</td><td class="r">44,000</td><td class="r">8,800</td><td class="r">$3.5318</td><td><span class="arrow up">▲ $1.6380</span></td></tr><tr><td>Mar 2025</td><td class="r">3</td><td class="r">40,000</td><td class="r">13,333</td><td class="r">$2.3250</td><td><span class="arrow dn">▼ $1.2068</span></td></tr><tr><td>Apr 2025</td><td class="r">6</td><td class="r">66,000</td><td class="r">11,000</td><td class="r">$2.1515</td><td><span class="arrow dn">▼ $0.1735</span></td></tr><tr><td>May 2025</td><td class="r">1</td><td class="r">12,000</td><td class="r">12,000</td><td class="r">$1.9500</td><td><span class="arrow dn">▼ $0.2015</span></td></tr><tr><td>Jun 2025</td><td class="r">5</td><td class="r">40,000</td><td class="r">8,000</td><td class="r">$1.8080</td><td><span class="arrow dn">▼ $0.1420</span></td></tr><tr><td>Sep 2025</td><td class="r">3</td><td class="r">32,000</td><td class="r">10,667</td><td class="r">$1.2125</td><td><span class="arrow dn">▼ $0.5955</span></td></tr><tr><td>Oct 2025</td><td class="r">4</td><td class="r">60,000</td><td class="r">15,000</td><td class="r">$1.1373</td><td><span class="arrow dn">▼ $0.0752</span></td></tr><tr><td>Nov 2025</td><td class="r">1</td><td class="r">4,000</td><td class="r">4,000</td><td class="r">$1.1900</td><td><span class="arrow up">▲ $0.0527</span></td></tr><tr><td>Dec 2025</td><td class="r">4</td><td class="r">38,000</td><td class="r">9,500</td><td class="r">$0.9937</td><td><span class="arrow dn">▼ $0.1963</span></td></tr><tr><td>Jan 2026</td><td class="r">3</td><td class="r">36,000</td><td class="r">12,000</td><td class="r">$0.6578</td><td><span class="arrow dn">▼ $0.3359</span></td></tr><tr><td>Feb 2026</td><td class="r">4</td><td class="r">40,000</td><td class="r">10,000</td><td class="r">$0.6920</td><td><span class="arrow up">▲ $0.0342</span></td></tr><tr><td>Mar 2026</td><td class="r">3</td><td class="r">32,000</td><td class="r">10,667</td><td class="r">$0.6238</td><td><span class="arrow dn">▼ $0.0682</span></td></tr><tr><td>Apr 2026</td><td class="r">7</td><td class="r">60,000</td><td class="r">8,571</td><td class="r">$0.4560</td><td><span class="arrow dn">▼ $0.1678</span></td></tr><tr><td>May 2026</td><td class="r">3</td><td class="r">36,000</td><td class="r">12,000</td><td class="r">$0.4800</td><td><span class="arrow up">▲ $0.0240</span></td></tr><tr><td>Jun 2026</td><td class="r">4</td><td class="r">32,000</td><td class="r">8,000</td><td class="r">$0.4925</td><td><span class="arrow up">▲ $0.0125</span></td></tr><tr><td>Jul 2026</td><td class="r">5</td><td class="r">40,000</td><td class="r">8,000</td><td class="r">$0.5160</td><td><span class="arrow up">▲ $0.0235</span></td></tr><tr><td>Aug 2026</td><td class="r">3</td><td class="r">26,000</td><td class="r">8,667</td><td class="r">$0.4900</td><td><span class="arrow dn">▼ $0.0260</span></td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Right column: days + vendor + recent weeks -->
+    <div class="detail-side">
+      <div class="side-panel">
+        <div class="panel-label">Order &amp; Delivery Days</div>
+        <div class="day-section"><div class="day-group-label">PO Created</div><div class="drow">
+          <span class="dlbl">Mon</span>
+          <div class="dtrack"><div class="dfill" style="width:1%;background:#58a6ff"></div></div>
+          <span class="dct">1</span>
+        </div><div class="drow">
+          <span class="dlbl">Tue</span>
+          <div class="dtrack"><div class="dfill" style="width:0%;background:#58a6ff"></div></div>
+          <span class="dct">0</span>
+        </div><div class="drow">
+          <span class="dlbl">Wed</span>
+          <div class="dtrack"><div class="dfill" style="width:3%;background:#58a6ff"></div></div>
+          <span class="dct">4</span>
+        </div><div class="drow">
+          <span class="dlbl">Thu</span>
+          <div class="dtrack"><div class="dfill" style="width:76%;background:#58a6ff"></div></div>
+          <span class="dct">91</span>
+        </div><div class="drow">
+          <span class="dlbl">Fri</span>
+          <div class="dtrack"><div class="dfill" style="width:18%;background:#58a6ff"></div></div>
+          <span class="dct">22</span>
+        </div><div class="drow">
+          <span class="dlbl">Sat</span>
+          <div class="dtrack"><div class="dfill" style="width:0%;background:#58a6ff"></div></div>
+          <span class="dct">0</span>
+        </div><div class="drow">
+          <span class="dlbl">Sun</span>
+          <div class="dtrack"><div class="dfill" style="width:2%;background:#58a6ff"></div></div>
+          <span class="dct">2</span>
+        </div></div>
+        <div class="day-section"><div class="day-group-label">Received</div><div class="drow">
+          <span class="dlbl">Mon</span>
+          <div class="dtrack"><div class="dfill" style="width:20%;background:#1f6feb"></div></div>
+          <span class="dct">24</span>
+        </div><div class="drow">
+          <span class="dlbl">Tue</span>
+          <div class="dtrack"><div class="dfill" style="width:8%;background:#1f6feb"></div></div>
+          <span class="dct">9</span>
+        </div><div class="drow">
+          <span class="dlbl">Wed</span>
+          <div class="dtrack"><div class="dfill" style="width:12%;background:#1f6feb"></div></div>
+          <span class="dct">14</span>
+        </div><div class="drow">
+          <span class="dlbl">Thu</span>
+          <div class="dtrack"><div class="dfill" style="width:32%;background:#1f6feb"></div></div>
+          <span class="dct">38</span>
+        </div><div class="drow">
+          <span class="dlbl">Fri</span>
+          <div class="dtrack"><div class="dfill" style="width:29%;background:#1f6feb"></div></div>
+          <span class="dct">34</span>
+        </div><div class="drow">
+          <span class="dlbl">Sat</span>
+          <div class="dtrack"><div class="dfill" style="width:0%;background:#1f6feb"></div></div>
+          <span class="dct">0</span>
+        </div><div class="drow">
+          <span class="dlbl">Sun</span>
+          <div class="dtrack"><div class="dfill" style="width:0%;background:#1f6feb"></div></div>
+          <span class="dct">0</span>
+        </div></div>
+      </div>
+      <div class="side-panel">
+        <div class="panel-label">Vendor Split</div>
+        <svg viewBox="0 0 280 120" preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%;display:block"><path d="M60.00,10.00 A50,50 0 1,1 47.00,11.72 L52.20,31.03 A30,30 0 1,0 60.00,30.00 Z" fill="#58a6ff"><title>Newburg Egg: 1,144,000 (96%)</title></path><path d="M47.00,11.72 A50,50 0 0,1 60.00,10.00 L60.00,30.00 A30,30 0 0,0 52.20,31.03 Z" fill="#1f6feb"><title>Imondi Foods: 50,000 (4%)</title></path><rect x="130" y="19" width="10" height="10" rx="2" fill="#58a6ff"/><text x="145" y="28" font-size="9" fill="#e6edf3" font-family="sans-serif">Newburg Egg</text><text x="145" y="39" font-size="8" fill="#7d8590" font-family="monospace">96% · 1144K units</text><rect x="130" y="41" width="10" height="10" rx="2" fill="#1f6feb"/><text x="145" y="50" font-size="9" fill="#e6edf3" font-family="sans-serif">Imondi Foods</text><text x="145" y="61" font-size="8" fill="#7d8590" font-family="monospace">4% · 50K units</text></svg>
+      </div>
+      <div class="side-panel">
+        <div class="panel-label">Last 10 Weeks</div>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Week</th><th class="r">POs</th><th class="r">Qty</th><th class="r">Price</th><th class="c">Created</th></tr></thead>
+            <tbody><tr><td>Wk of Jun 15</td><td class="r">1</td><td class="r">8,000</td><td class="r">$0.4900</td><td class="c">Thu</td></tr><tr><td>Wk of Jun 22</td><td class="r">1</td><td class="r">8,000</td><td class="r">$0.5000</td><td class="c">Thu</td></tr><tr><td>Wk of Jun 29</td><td class="r">1</td><td class="r">8,000</td><td class="r">$0.5200</td><td class="c">Thu</td></tr><tr><td>Wk of Jul 06</td><td class="r">1</td><td class="r">8,000</td><td class="r">$0.5200</td><td class="c">Thu</td></tr><tr><td>Wk of Jul 13</td><td class="r">1</td><td class="r">8,000</td><td class="r">$0.5400</td><td class="c">Thu</td></tr><tr><td>Wk of Jul 20</td><td class="r">1</td><td class="r">8,000</td><td class="r">$0.5100</td><td class="c">Thu</td></tr><tr><td>Wk of Jul 27</td><td class="r">1</td><td class="r">8,000</td><td class="r">$0.4900</td><td class="c">Thu</td></tr><tr><td>Wk of Aug 03</td><td class="r">1</td><td class="r">8,000</td><td class="r">$0.4900</td><td class="c">Thu</td></tr><tr><td>Wk of Aug 10</td><td class="r">1</td><td class="r">10,000</td><td class="r">$0.4900</td><td class="c">Thu</td></tr><tr><td>Wk of Aug 17</td><td class="r">1</td><td class="r">8,000</td><td class="r">$0.4900</td><td class="c">Thu</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="footer">
+  DMB – Dutch Maid Bakery &nbsp;·&nbsp; Egg Purchasing Analysis &nbsp;·&nbsp; Generated 2026-08-26<br>
+  Source: DMB PO Register (Q1 2024 – present) &nbsp;·&nbsp; Prices are weighted averages by quantity ordered
+</div>
+
+</body>
+</html>
