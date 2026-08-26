@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Freight Intelligence Dashboard — Tribute Baking Co.</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+:root {
+  --navy:#1A2744; --accent:#2E7DD6;
+  --green:#1A8A4A; --green-bg:#E6F4EC; --green-bd:#A8D5B8;
+  --yellow:#9A6B00; --yellow-bg:#FFF8E1; --yellow-bd:#F0CE7A;
+  --red:#C0392B; --red-bg:#FDECEA; --red-bd:#F0B0AA;
+  --orange:#C45C0A; --orange-bg:#FFF3E0; --orange-bd:#FFCC88;
+  --muted:#5A6580; --border:#DDE3EC;
+}
+* { box-sizing:border-box; margin:0; padding:0; }
+body { font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif; font-size:clamp(13px,1.4vw,15px); background:#F4F6FA; color:#1A2744; }
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important;}}
+.header{background:var(--navy);color:#fff;padding:16px 30px;display:flex;justify-content:space-between;align-items:center;}
+.header h1{font-size:clamp(16px,2vw,22px);font-weight:700;}
+.header .sub{font-size:.8rem;opacity:.7;margin-top:2px;}
+.header .meta{text-align:right;font-size:.8rem;opacity:.8;}
+.header .date{font-size:clamp(14px,1.6vw,18px);font-weight:600;color:#7EB3F0;}
+.bnr-row{padding:10px 30px;display:flex;flex-direction:column;gap:8px;}
+.bnr{display:flex;align-items:flex-start;gap:10px;padding:10px 14px;border-radius:8px;font-size:.83rem;line-height:1.5;}
+.bnr-yellow{background:var(--yellow-bg);border:1.5px solid var(--yellow-bd);color:#4A3500;}
+.bnr-red{background:var(--red-bg);border:1.5px solid var(--red-bd);color:#6B1A15;}
+.bnr-blue{background:#EFF6FF;border:1.5px solid #BFDBFE;color:#1E3A8A;}
+.main{padding:20px 30px;display:flex;flex-direction:column;gap:24px;}
+.section{background:#fff;border-radius:10px;border:1px solid var(--border);overflow:hidden;}
+.section-hdr{background:var(--navy);color:#fff;padding:10px 16px;font-size:.85rem;font-weight:600;letter-spacing:.03em;}
+.section-body{padding:16px;}
+.ob-tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;}
+.ob-tbl{width:100%;min-width:700px;border-collapse:collapse;font-size:.82rem;}
+.ob-tbl th{background:#F0F3F9;color:var(--muted);font-weight:600;padding:7px 10px;text-align:left;border-bottom:2px solid var(--border);white-space:nowrap;}
+.ob-tbl td{padding:7px 10px;border-bottom:1px solid var(--border);vertical-align:top;}
+.ob-tbl tr:last-child td{border-bottom:none;}
+.ob-tbl tr:hover td{background:#F8FAFD;}
+.region-row td{background:#F0F3F9;font-weight:700;font-size:.78rem;color:var(--muted);letter-spacing:.05em;text-transform:uppercase;padding:5px 10px;}
+.spot-above{color:var(--green);font-weight:600;}
+.spot-below{color:var(--red);font-weight:600;}
+.badge-ftl{background:#EFF6FF;color:#1E3A8A;padding:2px 6px;border-radius:4px;font-size:.75rem;font-weight:600;}
+.badge-ltl{background:#F3E8FF;color:#5B21B6;padding:2px 6px;border-radius:4px;font-size:.75rem;font-weight:600;}
+.wx-clear{color:var(--green);} .wx-monitor{color:var(--yellow);} .wx-alert{color:var(--red);}
+.card-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px;}
+.inbound-card{border:1px solid var(--border);border-radius:8px;overflow:hidden;background:#fff;}
+.has-po{border-left:3px solid var(--green);} .no-po{border-left:3px solid var(--yellow-bd);}
+.card-hdr{display:flex;justify-content:space-between;align-items:flex-start;padding:10px 12px 6px;}
+.supplier{font-weight:700;font-size:.9rem;} .dest{font-size:.78rem;color:var(--muted);margin-top:2px;}
+.badge{padding:3px 8px;border-radius:12px;font-size:.72rem;font-weight:600;}
+.badge-green{background:var(--green-bg);color:var(--green);border:1px solid var(--green-bd);}
+.badge-yellow{background:var(--yellow-bg);color:var(--yellow);border:1px solid var(--yellow-bd);}
+.badge-red{background:var(--red-bg);color:var(--red);border:1px solid var(--red-bd);}
+.card-body{padding:6px 12px 12px;}
+.po-pill{display:inline-block;background:#DBEAFE;color:#1E3A8A;border-radius:12px;padding:3px 10px;font-size:.76rem;font-weight:600;margin-bottom:6px;}
+.po-none{background:#F1F5F9;color:var(--muted);}
+.wx-pill{display:inline-block;border-radius:6px;padding:4px 10px;font-size:.76rem;margin-bottom:6px;margin-left:4px;}
+.wx-pill-clear{background:var(--green-bg);color:var(--green);}
+.wx-pill-monitor{background:var(--yellow-bg);color:var(--yellow);}
+.wx-pill-alert{background:var(--red-bg);color:var(--red);}
+.map-lf{height:140px;border-radius:6px;margin:8px 0;border:1px solid var(--border);background:#f0f4f8;}
+.rate-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;}
+.rate-cell{background:#F8FAFD;border-radius:6px;padding:8px 10px;}
+.rate-label{font-size:.72rem;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em;}
+.rate-value{font-size:.95rem;font-weight:700;color:var(--navy);margin-top:2px;}
+.ref-tbl{width:100%;border-collapse:collapse;font-size:.82rem;}
+.ref-tbl th{background:#F0F3F9;color:var(--muted);font-weight:600;padding:7px 10px;text-align:left;border-bottom:2px solid var(--border);}
+.ref-tbl td{padding:7px 10px;border-bottom:1px solid var(--border);}
+.ref-tbl tr:last-child td{border-bottom:none;}
+.ref-region td{background:#F0F3F9;font-weight:700;font-size:.78rem;color:var(--muted);letter-spacing:.05em;text-transform:uppercase;}
+.kpi-bar{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px;}
+.kpi-card{background:#F8FAFD;border-radius:8px;padding:12px 14px;border:1px solid var(--border);min-height:44px;}
+.kpi-label{font-size:.72rem;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em;}
+.kpi-value{font-size:1.2rem;font-weight:700;color:var(--navy);margin-top:4px;}
+.kpi-delta{font-size:.75rem;margin-top:2px;}
+.delta-up{color:var(--red);} .delta-dn{color:var(--green);}
+.eff-tbl{width:100%;border-collapse:collapse;font-size:.82rem;margin-bottom:16px;}
+.eff-tbl th{background:#F0F3F9;color:var(--muted);font-weight:600;padding:7px 10px;text-align:left;border-bottom:2px solid var(--border);}
+.eff-tbl td{padding:7px 10px;border-bottom:1px solid var(--border);}
+.eff-tbl tr:last-child td{border-bottom:none;}
+.pct-red{color:var(--red);font-weight:600;} .pct-yellow{color:var(--yellow);font-weight:600;} .pct-green{color:var(--green);font-weight:600;}
+.ch{height:clamp(160px,18vw,220px);}
+.compact-wrap{display:grid;grid-template-columns:2fr 1fr;gap:16px;align-items:start;}
+.dat-kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;}
+.dat-kpi{background:#F8FAFD;border-radius:8px;padding:10px 12px;border:1px solid var(--border);min-height:44px;}
+.dat-kpi .lbl{font-size:.72rem;color:var(--muted);font-weight:600;text-transform:uppercase;}
+.dat-kpi .val{font-size:1rem;font-weight:700;color:var(--navy);margin-top:3px;}
+.dat-kpi .sub{font-size:.72rem;color:var(--muted);}
+.fuel-tbl-wrap{overflow-x:auto;}
+.fuel-tbl{width:100%;min-width:280px;border-collapse:collapse;font-size:.82rem;}
+.fuel-tbl th{background:#F0F3F9;color:var(--muted);font-weight:600;padding:7px 10px;border-bottom:2px solid var(--border);text-align:left;}
+.fuel-tbl td{padding:7px 10px;border-bottom:1px solid var(--border);}
+.fuel-tbl tr:last-child td{border-bottom:none;}
+.grid-2{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;}
+.news-card{border:1px solid var(--border);border-radius:8px;padding:14px;background:#fff;}
+.news-headline{font-weight:700;font-size:.88rem;margin-bottom:6px;line-height:1.4;}
+.news-headline a{color:inherit;text-decoration:none;}
+.news-headline a:hover{color:var(--accent);text-decoration:underline;}
+.news-meta{font-size:.75rem;color:var(--muted);margin-bottom:8px;}
+.news-summary{font-size:.82rem;line-height:1.5;color:#374151;}
+@media(max-width:1024px){.compact-wrap{grid-template-columns:1fr;}.kpi-bar{grid-template-columns:repeat(3,1fr);}}
+@media(max-width:768px){.main{padding:16px;}.bnr-row{padding:8px 16px;}.header{padding:12px 16px;flex-direction:column;gap:8px;}}
+@media(max-width:640px){.kpi-bar{grid-template-columns:repeat(2,1fr);}.dat-kpis{grid-template-columns:repeat(2,1fr);}}
+@media(max-width:480px){.card-grid{grid-template-columns:1fr;}}
+.tab-bar{display:flex;gap:0;border-bottom:2px solid var(--border);padding:0 16px;background:#F8FAFD;}
+.tab-btn{background:none;border:none;border-bottom:3px solid transparent;margin-bottom:-2px;padding:10px 18px;font-size:.82rem;font-weight:600;color:var(--muted);cursor:pointer;white-space:nowrap;transition:color .15s,border-color .15s;}
+.tab-btn:hover{color:var(--navy);}
+.tab-btn.tab-active{color:var(--navy);border-bottom-color:var(--accent);}
+.tab-count{display:inline-block;background:var(--border);color:var(--muted);border-radius:10px;padding:1px 7px;font-size:.72rem;margin-left:5px;}
+.tab-btn.tab-active .tab-count{background:var(--accent);color:#fff;}
+.tab-panel{padding:16px;}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <div style="font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;opacity:.6;margin-bottom:4px;">REPORT</div>
+    <h1>🚛 Freight Intelligence Dashboard</h1>
+    <div class="sub">Tribute Baking Company · Transportation Weekly Briefing</div>
+  </div>
+  <div class="meta">
+    <div class="date">Wednesday, August 12, 2026</div>
+    <div style="margin-top:4px;">Generated 09:29 CT · All frozen (-10°F)</div>
+  </div>
+</div>
+
+<div class="bnr-row">
+<div class="bnr bnr-yellow"><span>⚠️</span> <div><strong>POs Due Today/Tomorrow:</strong> Brian Smillie Candy, Bunge North America, J & K INGREDIENTS, Logistic Dynamics, Newburg Egg, Northern Container Corporation, Pactiv  LLC, Shelf 2 Cart, Siegel Egg Co., LLC, United Sugar — Confirm dock appointments and receiving capacity.</div></div>
+<div class="bnr bnr-red"><span>🔴</span><div><strong>Market Alert —</strong> <strong>Tender Rejection Rate:</strong> 14.0% national — 7.0pp above the ~7% baseline. Carriers are turning down contracted loads; expect spot availability to tighten and rates to climb.</div></div>
+<div class="bnr bnr-red"><span>🔴</span> <div><strong>Contract Above Market:</strong> Redner's Warehouse Markets (SO289126, ship 8/19/26) — Actual $1,200.0 vs. spot est. $896 (25% overpay, $304.0).</div></div>
+<div class="bnr bnr-blue"><span>📊</span> <div><strong>Pipeline Summary:</strong> 129 open SOs · $1,928,537 total · $27,732 3PL freight · 5.1% of 3PL revenue (+1.6pp vs. 3.5% baseline). DAT reefer $2.61/mi, deep-freeze $2.80/mi. Tender rejections 14.0%.</div></div>
+</div>
+
+<div class="main">
+
+
+<div class="kpi-bar" style="margin-bottom:0;">
+<div class="kpi-card"><div class="kpi-label">DAT Reefer Spot</div><div class="kpi-value">$2.61/mi</div><div class="kpi-delta">July 22 2026</div></div>
+<div class="kpi-card"><div class="kpi-label">Deep-Freeze Rate</div><div class="kpi-value">$2.80/mi</div><div class="kpi-delta">Reefer + $0.19</div></div>
+<div class="kpi-card"><div class="kpi-label">Tender Rejection</div><div class="kpi-value">14.0%</div><div class="kpi-delta delta-up">▲ 9.0pp above norm</div></div>
+<div class="kpi-card"><div class="kpi-label">Active SOs</div><div class="kpi-value">50</div><div class="kpi-delta">Shipping Aug 12–Aug 31</div></div>
+<div class="kpi-card"><div class="kpi-label">Total SO Revenue</div><div class="kpi-value">$1,928,537</div><div class="kpi-delta">129 open SOs</div></div>
+<div class="kpi-card"><div class="kpi-label">3PL Revenue</div><div class="kpi-value">$543,233</div><div class="kpi-delta">13 SOs · 28.2% of total</div></div>
+</div>
+
+<!-- SECTION 1: Active Outbound Orders -->
+<div class="section">
+  <div class="section-hdr">📦 Active Outbound Orders</div>
+  <div class="tab-bar"><button class="tab-btn tab-active" onclick="soTab(this,'3pl')">3PL <span class="tab-count">12</span></button><button class="tab-btn" onclick="soTab(this,'backhaul')">BACKHAUL <span class="tab-count">16</span></button><button class="tab-btn" onclick="soTab(this,'cust-pu')">CUST P/U <span class="tab-count">20</span></button><button class="tab-btn" onclick="soTab(this,'our-truck')">OUR TRUCK <span class="tab-count">2</span></button></div>
+<div id="tab-3pl" class="tab-panel" style="display:block;"><div class="ob-tbl-wrap"><table class="ob-tbl">
+  <thead><tr>
+    <th>Customer / Destination</th><th>SO#</th><th>~Mi</th><th>7-Day Fcst</th>
+    <th>Ship Date</th><th>Pals / Mode</th><th>Carrier</th>
+    <th>Actual Freight</th><th>Spot Est.</th><th>Spot vs. Actual</th>
+  </tr></thead><tbody><tr>
+<td>SuperValu Champaign, IL<br><span style="color:var(--muted);font-size:.78rem;">Urbana, IL</span></td>
+<td>SO288650</td><td>1,100</td><td><span class="wx-monitor">🟡 Monitor — Chance Showers And Thunderstorms</span></td>
+<td>Aug 12</td>
+<td>10.2 / <span class="badge-ftl">FTL</span></td>
+<td>LOGISTIC DYNAMICS</td>
+<td>$2,000</td><td>$3,080</td><td><span class="spot-above">▲ $1,080.0 above</span></td>
+</tr>
+<tr>
+<td>Warehouse South<br><span style="color:var(--muted);font-size:.78rem;">Mountville, PA</span></td>
+<td>SO288766</td><td>370</td><td><span class="wx-monitor">🟡 Monitor — Chance Showers And Thunderstorms</span></td>
+<td>Aug 13</td>
+<td>26.0 / <span class="badge-ftl">FTL</span></td>
+<td>Allen Lund</td>
+<td>$1,188</td><td>$1,036</td><td><span class="spot-below">▼ $152.0 below</span></td>
+</tr>
+<tr>
+<td>Meijer - Lansing, MI<br><span style="color:var(--muted);font-size:.78rem;">Lansing, MI</span></td>
+<td>SO288716</td><td>750</td><td><span class="wx-monitor">🟡 Monitor — Partly Sunny then Slight Chance Showers And Thunderstorms</span></td>
+<td>Aug 14</td>
+<td>25.9 / <span class="badge-ftl">FTL</span></td>
+<td>LOGISTIC DYNAMICS</td>
+<td>$1,900</td><td>$2,100</td><td><span class="spot-above">▲ $200.0 above</span></td>
+</tr>
+<tr>
+<td>SuperValu Hopkins, MN<br><span style="color:var(--muted);font-size:.78rem;">Hopkins,, MN</span></td>
+<td>SO288714</td><td>1,350</td><td><span class="wx-monitor">🟡 Monitor — Mostly Cloudy then Slight Chance Showers And Thunderstorms</span></td>
+<td>Aug 14</td>
+<td>20.0 / <span class="badge-ftl">FTL</span></td>
+<td>Allen Lund</td>
+<td>$3,125</td><td>$3,780</td><td><span class="spot-above">▲ $655.0 above</span></td>
+</tr>
+<tr>
+<td>Lipari Foods,Inc.<br><span style="color:var(--muted);font-size:.78rem;">Warren, MI</span></td>
+<td>SO288972</td><td>700</td><td><span class="wx-monitor">🟡 Monitor — Slight Chance Showers And Thunderstorms</span></td>
+<td>Aug 18</td>
+<td>20.1 / <span class="badge-ftl">FTL</span></td>
+<td>LOGISTIC DYNAMICS</td>
+<td>$1,700</td><td>$1,960</td><td><span class="spot-above">▲ $260.0 above</span></td>
+</tr>
+<tr>
+<td>Redner's Warehouse Markets<br><span style="color:var(--muted);font-size:.78rem;">Reading, PA</span></td>
+<td>SO289126</td><td>320</td><td><span class="wx-monitor">🟡 Monitor — Chance Showers And Thunderstorms</span></td>
+<td>Aug 19</td>
+<td>13.0 / <span class="badge-ftl">FTL</span></td>
+<td>Allen Lund</td>
+<td>$1,200</td><td>$896</td><td><span class="spot-below">▼ $304.0 below</span></td>
+</tr>
+<tr>
+<td>SuperValu Champaign, IL<br><span style="color:var(--muted);font-size:.78rem;">Urbana, IL</span></td>
+<td>SO288984</td><td>1,100</td><td><span class="wx-monitor">🟡 Monitor — Chance Showers And Thunderstorms</span></td>
+<td>Aug 19</td>
+<td>10.2 / <span class="badge-ftl">FTL</span></td>
+<td>LOGISTIC DYNAMICS</td>
+<td>$2,000</td><td>$3,080</td><td><span class="spot-above">▲ $1,080.0 above</span></td>
+</tr>
+<tr>
+<td>UNFI Stockton, CA<br><span style="color:var(--muted);font-size:.78rem;">Stockton, CA</span></td>
+<td>SO289159</td><td>3,050</td><td><span class="wx-clear">🟢 Mostly Cloudy</span></td>
+<td>Aug 20</td>
+<td>28.5 / <span class="badge-ftl">FTL</span></td>
+<td>LOGISTIC DYNAMICS</td>
+<td>$5,300</td><td>$8,540</td><td><span class="spot-above">▲ $3,240.0 above</span></td>
+</tr>
+<tr>
+<td>AWG - Gulf Coast, LA<br><span style="color:var(--muted);font-size:.78rem;">Pearl River, LA</span></td>
+<td>SO289235</td><td>1,500</td><td><span class="wx-clear">🟢 Sunny</span></td>
+<td>Aug 21</td>
+<td>6.8 / <span class="badge-ltl">LTL</span></td>
+<td>HUB GROUP</td>
+<td>$2,090</td><td>$4,200</td><td><span class="spot-above">▲ $2,110.5 above</span></td>
+</tr>
+<tr>
+<td>AWG - Springfield<br><span style="color:var(--muted);font-size:.78rem;">Springfield, MO</span></td>
+<td>SO289539</td><td>1,400</td><td><span class="wx-clear">🟢 Mostly Sunny</span></td>
+<td>Aug 21</td>
+<td>7.0 / <span class="badge-ltl">LTL</span></td>
+<td>HUB GROUP</td>
+<td>$1,880</td><td>$3,920</td><td><span class="spot-above">▲ $2,040.5 above</span></td>
+</tr>
+<tr>
+<td>Meijer - Lansing, MI<br><span style="color:var(--muted);font-size:.78rem;">Lansing, MI</span></td>
+<td>SO289065</td><td>750</td><td><span class="wx-monitor">🟡 Monitor — Partly Sunny then Slight Chance Showers And Thunderstorms</span></td>
+<td>Aug 21</td>
+<td>24.7 / <span class="badge-ftl">FTL</span></td>
+<td>Allen Lund</td>
+<td>$2,000</td><td>$2,100</td><td><span class="spot-above">▲ $100.0 above</span></td>
+</tr>
+<tr>
+<td>SuperValu Champaign, IL<br><span style="color:var(--muted);font-size:.78rem;">Urbana, IL</span></td>
+<td>SO289361</td><td>1,100</td><td><span class="wx-monitor">🟡 Monitor — Chance Showers And Thunderstorms</span></td>
+<td>Aug 26</td>
+<td>10.5 / <span class="badge-ftl">FTL</span></td>
+<td>LOGISTIC DYNAMICS</td>
+<td>$2,000</td><td>$3,080</td><td><span class="spot-above">▲ $1,080.0 above</span></td>
+</tr></tbody></table></div></div>
+<div id="tab-backhaul" class="tab-panel" style="display:none;"><div class="ob-tbl-wrap"><table class="ob-tbl">
+  <thead><tr>
+    <th>Customer / Destination</th><th>SO#</th><th>~Mi</th><th>7-Day Fcst</th>
+    <th>Ship Date</th><th>Pals / Mode</th><th>Carrier</th>
+    <th>Actual Freight</th><th>Spot Est.</th><th>Spot vs. Actual</th>
+  </tr></thead><tbody><tr>
+<td>C&S: Westfield, MA<br><span style="color:var(--muted);font-size:.78rem;">—</span></td>
+<td>SO288974</td><td>—</td><td><span class="wx-clear">🟢 —</span></td>
+<td>Aug 12</td>
+<td>20.4 / <span class="badge-ftl">FTL</span></td>
+<td>C&S Backhaul/Cottrell</td>
+<td>—</td><td>—</td><td>—</td>
+</tr>
+<tr>
+<td>C&S: Westfield, MA<br><span style="color:var(--muted);font-size:.78rem;">—</span></td>
+<td>SO288781</td><td>—</td><td><span class="wx-clear">🟢 —</span></td>
+<td>Aug 13</td>
+<td>19.8 / <span class="badge-ftl">FTL</span></td>
+<td>C&S Backhaul/Cottrell</td>
+<td>—</td><td>—</td><td>—</td>
+</tr>
+<tr>
+<td>C&S: Westfield, MA<br><span style="color:var(--muted);font-size:.78rem;">—</span></td>
+<td>SO288957</td><td>—</td><td><span class="wx-clear">🟢 —</span></td>
+<td>Aug 14</td>
+<td>17.9 / <span class="badge-ftl">FTL</span></td>
+<td>C&S Backhaul/Cottrell</td>
+<td>—</td><td>—</td><td>—</td>
+</tr>
+<tr>
+<td>C&S: Westfield, MA<br><span style="color:var(--muted);font-size:.78rem;">—</span></td>
+<td>SO289060</td><td>—</td><td><span class="wx-clear">🟢 —</span></td>
+<td>Aug 17</td>
+<td>19.8 / <span class="badge-ftl">FTL</span></td>
+<td>C&S Backhaul/Cottrell</td>
+<td>—</td><td>—</td><td>—</td>
+</tr>
+<tr>
+<td>C&S: Brattleboro<br><span style="color:var(--muted);font-size:.78rem;">—</span></td>
+<td>SO289198</td><td>—</td><td><span class="wx-clear">🟢 —</span></td>
+<td>Aug 18</td>
+<td>18.5 / <span class="badge-ftl">FTL</span></td>
+<td>C&S / Backhaul</td>
+<td>—</td><td>—</td><td>—</td>
+</tr>
+<tr>
+<td>C&S: Westfield, MA<br><span style="color:var(--muted);font-size:.78rem;">—</span></td>
+<td>SO289063</td><td>—</td><td><span class="wx-clear">🟢 —</span></td>
+<td>Aug 18</td>
+<td>24.7 / <span class="badge-ftl">FTL</span></td>
+<td>C&S Backhaul/Cottrell</td>
+<td>—</td><td>—</td><td>—</td>
+</tr>
+<tr>
+<td>C&S: Westfield, MA<br><span style="color:var(--muted);font-size:.78rem;">—</span></td>
+<td>SO289059</td><td>—</td><td><span class="wx-clear">🟢 —</span></td>
+<td>Aug 19</td>
+<td>20.2 / <span class="badge-ftl">FTL</span></td>
+<td>C&S Backhaul/Cottrell</td>
+<td>—</td><td>—</td><td>—</td>
+</tr>
+<tr>
+<td>C&S: Westfield, MA<br><span style="color:var(--muted);font-size:.78rem;">—</span></td>
+<td>SO289062</td><td>—</td><td><span class="wx-clear">🟢 —</span></td>
+<td>Aug 20</td>
+<td>20.2 / <span class="badge-ftl">FTL</span></td>
+<td>C&S Backhaul/Cottrell</td>
+<td>—</td><td>—</td><td>—</td>
+</tr>
+<tr>
+<td>C&S: Westfield, MA<br><span style="color:var(--muted);font-size:.78rem;">—</span></td>
+<td>SO289354</td><td>—</td><td><span class="wx-clear">🟢 —</span></td>
+<td>Aug 20</td>
+<td>22.0 / <span class="badge-ftl">FTL</span></td>
+<td>C&S Backhaul/Cottrell</td>
+<td>—</td><td>—</td><td>—</td>
+</tr>
+<tr>
+<td>C&S: Westfield, MA<br><span style="color:var(--muted);font-size:.78rem;">—</span></td>
+<td>SO289355</td><td>—</td><td><span class="wx-clear">🟢 —</span></td>
+<td>Aug 20</td>
+<td>19.5 / <span class="badge-ftl">FTL</span></td>
+<td>C&S Backhaul/Cottrell</td>
+<td>—</td><td>—</td><td>—</td>
+</tr>
+<tr>
+<td>C&S: Westfield, MA<br><span style="color:var(--muted);font-size:.78rem;">—</span></td>
+<td>SO289061</td><td>—</td><td><span class="wx-clear">🟢 —</span></td>
+<td>Aug 21</td>
+<td>22.9 / <span class="badge-ftl">FTL</span></td>
+<td>C&S Backhaul/Cottrell</td>
+<td>—</td><td>—</td><td>—</td>
+</tr>
+<tr>
+<td>C&S: Westfield, MA<br><span style="color:var(--muted);font-size:.78rem;">—</span></td>
+<td>SO289426</td><td>—</td><td><span class="wx-clear">🟢 —</span></td>
+<td>Aug 24</td>
+<td>19.0 / <span class="badge-ftl">FTL</span></td>
+<td>C&S Backhaul/Cottrell</td>
+<td>—</td><td>—</td><td>—</td>
+</tr>
+<tr>
+<td>C&S: Westfield, MA<br><span style="color:var(--muted);font-size:.78rem;">—</span></td>
+<td>SO289427</td><td>—</td><td><span class="wx-clear">🟢 —</span></td>
+<td>Aug 24</td>
+<td>18.1 / <span class="badge-ftl">FTL</span></td>
+<td>C&S Backhaul/Cottrell</td>
+<td>—</td><td>—</td><td>—</td>
+</tr>
+<tr>
+<td>C&S: Westfield, MA<br><span style="color:var(--muted);font-size:.78rem;">—</span></td>
+<td>SO289428</td><td>—</td><td><span class="wx-clear">🟢 —</span></td>
+<td>Aug 24</td>
+<td>17.1 / <span class="badge-ftl">FTL</span></td>
+<td>C&S Backhaul/Cottrell</td>
+<td>—</td><td>—</td><td>—</td>
+</tr>
+<tr>
+<td>C&S: Westfield, MA<br><span style="color:var(--muted);font-size:.78rem;">—</span></td>
+<td>SO289544</td><td>—</td><td><span class="wx-clear">🟢 —</span></td>
+<td>Aug 25</td>
+<td>18.8 / <span class="badge-ftl">FTL</span></td>
+<td>C&S Backhaul/Cottrell</td>
+<td>—</td><td>—</td><td>—</td>
+</tr>
+<tr>
+<td>C&S: Westfield, MA<br><span style="color:var(--muted);font-size:.78rem;">—</span></td>
+<td>SO289545</td><td>—</td><td><span class="wx-clear">🟢 —</span></td>
+<td>Aug 25</td>
+<td>17.1 / <span class="badge-ftl">FTL</span></td>
+<td>C&S Backhaul/Cottrell</td>
+<td>—</td><td>—</td><td>—</td>
+</tr></tbody></table></div></div>
+<div id="tab-cust-pu" class="tab-panel" style="display:none;"><div class="ob-tbl-wrap"><table class="ob-tbl">
+  <thead><tr>
+    <th>Customer / Destination</th><th>SO#</th><th>~Mi</th><th>7-Day Fcst</th>
+    <th>Ship Date</th><th>Pals / Mode</th><th>Carrier</th>
+    <th>Actual Freight</th><th>Spot Est.</th><th>Spot vs. Actual</th>
+  </tr></thead><tbody><tr>
+<td>Bozzuto's<br><span style="color:var(--muted);font-size:.78rem;">Cheshire, CT</span></td>
+<td>SO289026</td><td>120</td><td><span class="wx-monitor">🟡 Monitor — Chance Showers And Thunderstorms</span></td>
+<td>Aug 12</td>
+<td>23.2 / <span class="badge-ftl">FTL</span></td>
+<td>CUST P/U</td>
+<td>—</td><td>—</td><td>—</td>
+</tr>
+<tr>
+<td>PFG Boston, MA<br><span style="color:var(--muted);font-size:.78rem;">—</span></td>
+<td>SO289342</td><td>—</td><td><span class="wx-clear">🟢 —</span></td>
+<td>Aug 12</td>
+<td>2.0 / <span class="badge-ltl">LTL</span></td>
+<td>CUST P/U</td>
+<td>—</td><td>—</td><td>—</td>
+</tr>
+<tr>
+<td>Por-Shun, Inc<br><span style="color:var(--muted);font-size:.78rem;">—</span></td>
+<td>SO288663</td><td>—</td><td><span class="wx-clear">🟢 —</span></td>
+<td>Aug 12</td>
+<td>1.0 / <span class="badge-ltl">LTL</span></td>
+<td>CUST P/U</td>
+<td>—</td><td>—</td><td>—</td>
+</tr>
+<tr>
+<td>Bozzuto's<br><span style="color:var(--muted);font-size:.78rem;">Cheshire, CT</span></td>
+<td>SO289027</td><td>120</td><td><span class="wx-monitor">🟡 Monitor — Chance Showers And Thunderstorms</span></td>
+<td>Aug 13</td>
+<td>22.1 / <span class="badge-ftl">FTL</span></td>
+<td>CUST P/U</td>
+<td>—</td><td>—</td><td>—</td>
+</tr>
+<tr>
+<td>G&H INTERNATIONAL<br><span style="color:var(--muted);font-size:.78rem;">—</span></td>
+<td>SO289501</td><td>—</td><td><span class="wx-clear">🟢 —</span></td>
+<td>Aug 13</td>
+<td>0.6 / <span class="badge-ltl">LTL</span></td>
+<td>CUST P/U</td>
+<td>—</td><td>—</td><td>—</td>
+</tr>
+<tr>
+<td>Quality Foods Company<br><span style="color:var(--muted);font-size:.78rem;">—</span></td>
+<td>SO289127</td><td>—</td><td><span class="wx-clear">🟢 —</span></td>
+<td>Aug 13</td>
+<td>4.5 / <span class="badge-ltl">LTL</span></td>
+<td>CUST P/U</td>
+<td>—</td><td>—</td><td>—</td>
+</tr>
+<tr>
+<td>Bozzuto's<br><span style="color:var(--muted);font-size:.78rem;">Cheshire, CT</span></td>
+<td>SO289028</td><td>120</td><td><span class="wx-monitor">🟡 Monitor — Chance Showers And Thunderstorms</span></td>
+<td>Aug 14</td>
+<td>22.3 / <span class="badge-ftl">FTL</span></td>
+<td>CUST P/U</td>
+<td>—</td><td>—</td><td>—</td>
+</tr>
+<tr>
+<td>Ace Endico<br><span style="color:var(--muted);font-size:.78rem;">Armonk, NY</span></td>
+<td>SO288815</td><td>200</td><td><span class="wx-monitor">🟡 Monitor — Slight Chance Rain Showers then Sunny</span></td>
+<td>Aug 17</td>
+<td>1.6 / <span class="badge-ltl">LTL</span></td>
+<td>CUST P/U</td>
+<td>—</td><td>—</td><td>—</td>
+</tr>
+<tr>
+<td>Sysco Boston<br><span style="color:var(--muted);font-size:.78rem;">—</span></td>
+<td>SO289517</td><td>—</td><td><span class="wx-clear">🟢 —</span></td>
+<td>Aug 17</td>
+<td>1.9 / <span class="badge-ltl">LTL</span></td>
+<td>CUST P/U</td>
+<td>—</td><td>—</td><td>—</td>
+</tr>
+<tr>
+<td>Bozzuto's<br><span style="color:var(--muted);font-size:.78rem;">Cheshire, CT</span></td>
+<td>SO289257</td><td>120</td><td><span class="wx-monitor">🟡 Monitor — Chance Showers And Thunderstorms</span></td>
+<td>Aug 18</td>
+<td>21.6 / <span class="badge-ftl">FTL</span></td>
+<td>CUST P/U</td>
+<td>—</td><td>—</td><td>—</td>
+</tr>
+<tr>
+<td>Inter-County Bakers, Inc.<br><span style="color:var(--muted);font-size:.78rem;">Peekskill, NY</span></td>
+<td>SO289369</td><td>230</td><td><span class="wx-monitor">🟡 Monitor — Slight Chance Showers And Thunderstorms then Chance Showers And Thunderstorms</span></td>
+<td>Aug 18</td>
+<td>4.8 / <span class="badge-ltl">LTL</span></td>
+<td>CUST P/U</td>
+<td>—</td><td>—</td><td>—</td>
+</tr>
+<tr>
+<td>Omega Group Dist. LLC<br><span style="color:var(--muted);font-size:.78rem;">—</span></td>
+<td>SO289349</td><td>—</td><td><span class="wx-clear">🟢 —</span></td>
+<td>Aug 18</td>
+<td>9.9 / <span class="badge-ftl">FTL</span></td>
+<td>CUST P/U</td>
+<td>—</td><td>—</td><td>—</td>
+</tr>
+<tr>
+<td>AG New England<br><span style="color:var(--muted);font-size:.78rem;">Woburn, MA</span></td>
+<td>SO289379</td><td>20</td><td><span class="wx-monitor">🟡 Monitor — Sunny</span></td>
+<td>Aug 19</td>
+<td>6.8 / <span class="badge-ltl">LTL</span></td>
+<td>CUST P/U</td>
+<td>—</td><td>—</td><td>—</td>
+</tr>
+<tr>
+<td>Wakefern - Gouldsboro<br><span style="color:var(--muted);font-size:.78rem;">Hatfield, PA</span></td>
+<td>SO288770</td><td>280</td><td><span class="wx-monitor">🟡 Monitor — Chance Showers And Thunderstorms</span></td>
+<td>Aug 19</td>
+<td>9.1 / <span class="badge-ftl">FTL</span></td>
+<td>CUST P/U</td>
+<td>—</td><td>—</td><td>—</td>
+</tr>
+<tr>
+<td>Wakefern - Hatfield<br><span style="color:var(--muted);font-size:.78rem;">Hatfield, PA</span></td>
+<td>SO288769</td><td>280</td><td><span class="wx-monitor">🟡 Monitor — Chance Showers And Thunderstorms</span></td>
+<td>Aug 19</td>
+<td>14.6 / <span class="badge-ftl">FTL</span></td>
+<td>CUST P/U</td>
+<td>—</td><td>—</td><td>—</td>
+</tr>
+<tr>
+<td>G&H INTERNATIONAL<br><span style="color:var(--muted);font-size:.78rem;">—</span></td>
+<td>SO289528</td><td>—</td><td><span class="wx-clear">🟢 —</span></td>
+<td>Aug 20</td>
+<td>6.0 / <span class="badge-ltl">LTL</span></td>
+<td>CUST P/U</td>
+<td>—</td><td>—</td><td>—</td>
+</tr>
+<tr>
+<td>Bozzuto's<br><span style="color:var(--muted);font-size:.78rem;">Cheshire, CT</span></td>
+<td>SO289258</td><td>120</td><td><span class="wx-monitor">🟡 Monitor — Chance Showers And Thunderstorms</span></td>
+<td>Aug 21</td>
+<td>22.4 / <span class="badge-ftl">FTL</span></td>
+<td>CUST P/U</td>
+<td>—</td><td>—</td><td>—</td>
+</tr>
+<tr>
+<td>Quality Foods Company<br><span style="color:var(--muted);font-size:.78rem;">—</span></td>
+<td>SO289519</td><td>—</td><td><span class="wx-clear">🟢 —</span></td>
+<td>Aug 24</td>
+<td>3.7 / <span class="badge-ltl">LTL</span></td>
+<td>CUST P/U</td>
+<td>—</td><td>—</td><td>—</td>
+</tr>
+<tr>
+<td>Wakefern - Gouldsboro<br><span style="color:var(--muted);font-size:.78rem;">Hatfield, PA</span></td>
+<td>SO289358</td><td>280</td><td><span class="wx-monitor">🟡 Monitor — Chance Showers And Thunderstorms</span></td>
+<td>Aug 31</td>
+<td>11.2 / <span class="badge-ftl">FTL</span></td>
+<td>CUST P/U</td>
+<td>—</td><td>—</td><td>—</td>
+</tr>
+<tr>
+<td>Wakefern - Hatfield<br><span style="color:var(--muted);font-size:.78rem;">Hatfield, PA</span></td>
+<td>SO289359</td><td>280</td><td><span class="wx-monitor">🟡 Monitor — Chance Showers And Thunderstorms</span></td>
+<td>Aug 31</td>
+<td>7.2 / <span class="badge-ltl">LTL</span></td>
+<td>CUST P/U</td>
+<td>—</td><td>—</td><td>—</td>
+</tr></tbody></table></div></div>
+<div id="tab-our-truck" class="tab-panel" style="display:none;"><div class="ob-tbl-wrap"><table class="ob-tbl">
+  <thead><tr>
+    <th>Customer / Destination</th><th>SO#</th><th>~Mi</th><th>7-Day Fcst</th>
+    <th>Ship Date</th><th>Pals / Mode</th><th>Carrier</th>
+    <th>Actual Freight</th><th>Spot Est.</th><th>Spot vs. Actual</th>
+  </tr></thead><tbody><tr>
+<td>Gordon Food Service - Taunton<br><span style="color:var(--muted);font-size:.78rem;">—</span></td>
+<td>SO289163</td><td>—</td><td><span class="wx-clear">🟢 —</span></td>
+<td>Aug 17</td>
+<td>16.5 / <span class="badge-ftl">FTL</span></td>
+<td>OUR TRUCK</td>
+<td>—</td><td>—</td><td>—</td>
+</tr>
+<tr>
+<td>C&S: Golub<br><span style="color:var(--muted);font-size:.78rem;">Aberdeen, MD</span></td>
+<td>SO289155</td><td>420</td><td><span class="wx-monitor">🟡 Monitor — Chance Showers And Thunderstorms</span></td>
+<td>Aug 26</td>
+<td>26.4 / <span class="badge-ftl">FTL</span></td>
+<td>OUR TRUCK</td>
+<td>—</td><td>—</td><td>—</td>
+</tr></tbody></table></div></div>
+  <div style="font-size:.75rem;color:var(--muted);padding:0 16px 12px;">Spot: $2.80/mi (DAT reefer $2.61 + $0.19 deep-freeze premium) · Contract rate: carrier-specific Q2/Q3 RFQ · LTL threshold ≤8 pals</div>
+</div>
+
+<!-- SECTION 2: Inbound Purchasing Signals -->
+<div class="section">
+  <div class="section-hdr">🚚 Inbound Purchasing Signals</div>
+  <div class="section-body">
+    <div class="card-grid">
+
+      <div class="inbound-card has-po">
+        <div class="card-hdr">
+          <div><div class="supplier">Bunge North America</div><div class="dest">Decatur, AL · ~1,050 mi · Reefer 68°F</div></div>
+          <span class="badge badge-green">🟢 ACTIVE</span>
+        </div>
+        <div class="card-body">
+          <span class="po-pill">2 POs open — Icing Shortening, All Purpose Shortening, receive 8/13/26–8/27/26</span><span class="wx-pill wx-pill-clear">🟢 — in Decatur, AL.</span>
+          <div id="map-bunge" class="map-lf"></div>
+          <div class="rate-grid">
+            <div class="rate-cell"><div class="rate-label">Q2 Best Rate (TQL)</div><div class="rate-value">$2,800</div></div>
+            <div class="rate-cell"><div class="rate-label">Spot Est. Today</div><div class="rate-value">$2,940</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="inbound-card has-po">
+        <div class="card-hdr">
+          <div><div class="supplier">I Rice &amp; Company</div><div class="dest">Philadelphia, PA · ~310 mi · Van dry</div></div>
+          <span class="badge badge-green">🟢 ACTIVE</span>
+        </div>
+        <div class="card-body">
+          <span class="po-pill">1 PO open — Kreamed Cheese Filling, Vanilla Kreme Filling Refrigerated, receive by 8/18/26</span><span class="wx-pill wx-pill-clear">🟢 — in Philadelphia, PA.</span>
+          <div id="map-irice" class="map-lf"></div>
+          <div class="rate-grid">
+            <div class="rate-cell"><div class="rate-label">Q2 Best Rate (TQL)</div><div class="rate-value">$975</div></div>
+            <div class="rate-cell"><div class="rate-label">Spot Est. Today</div><div class="rate-value">$728</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="inbound-card has-po">
+        <div class="card-hdr">
+          <div><div class="supplier">Golden Barrel Products</div><div class="dest">Leola, PA · ~350 mi · Van dry</div></div>
+          <span class="badge badge-green">🟢 ACTIVE</span>
+        </div>
+        <div class="card-body">
+          <span class="po-pill">1 PO open — Fondant 90/10, Supreme Molasses, receive by 8/28/26</span><span class="wx-pill wx-pill-monitor">🟡 Monitor — Chance Showers And Thunderstorms in Reading, PA.</span>
+          <div id="map-golden" class="map-lf"></div>
+          <div class="rate-grid">
+            <div class="rate-cell"><div class="rate-label">Q2 Best Rate (TQL)</div><div class="rate-value">$1,075</div></div>
+            <div class="rate-cell"><div class="rate-label">Spot Est. Today</div><div class="rate-value">$822</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="inbound-card no-po">
+        <div class="card-hdr">
+          <div><div class="supplier">Del-Val Food Ingredients</div><div class="dest">Moorestown, NJ · ~290 mi · Van dry</div></div>
+          <span class="badge badge-yellow">🟡 MONITOR</span>
+        </div>
+        <div class="card-body">
+          <span class="po-pill po-none">No open POs — monitoring lane</span><span class="wx-pill wx-pill-monitor">🟡 Monitor — Chance Showers And Thunderstorms in Aberdeen, NJ.</span>
+          <div id="map-delval" class="map-lf"></div>
+          <div class="rate-grid">
+            <div class="rate-cell"><div class="rate-label">Q2 Best Rate (TQL)</div><div class="rate-value">$1,100</div></div>
+            <div class="rate-cell"><div class="rate-label">Spot Est. Today</div><div class="rate-value">$682</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="inbound-card no-po">
+        <div class="card-hdr">
+          <div><div class="supplier">Stratas Foods</div><div class="dest">Quincy, IL · ~800 mi · Reefer 68°F</div></div>
+          <span class="badge badge-yellow">🟡 MONITOR</span>
+        </div>
+        <div class="card-body">
+          <span class="po-pill po-none">No open POs — monitoring lane</span><span class="wx-pill wx-pill-clear">🟢 Mostly Sunny in Springfield, IL.</span>
+          <div id="map-stratas" class="map-lf"></div>
+          <div class="rate-grid">
+            <div class="rate-cell"><div class="rate-label">Q2 Best Rate (TQL)</div><div class="rate-value">$2,900</div></div>
+            <div class="rate-cell"><div class="rate-label">Spot Est. Today</div><div class="rate-value">$2,240</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="inbound-card has-po">
+        <div class="card-hdr">
+          <div><div class="supplier">Jokey Plastics</div><div class="dest">Goderich, ON · ~1,100 mi · Van dry</div></div>
+          <span class="badge badge-green">🟢 ACTIVE</span>
+        </div>
+        <div class="card-body">
+          <span class="po-pill">1 PO open — Jet 150P White 102 PH, DET 290PR White 102, receive by 9/17/26</span><span class="wx-pill wx-pill-monitor">🟡 Monitor — Slight Chance Showers And Thunderstorms in Warren, MI.</span>
+          <div id="map-jokey" class="map-lf"></div>
+          <div class="rate-grid">
+            <div class="rate-cell"><div class="rate-label">Q2 Best Rate (TQL)</div><div class="rate-value">$1,775</div></div>
+            <div class="rate-cell"><div class="rate-label">Spot Est. Today</div><div class="rate-value">$2,585</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SECTION 3: Customer Freight Efficiency -->
+<div class="section">
+  <div class="section-hdr">📊 Customer Freight Efficiency</div>
+  <div class="section-body">
+    
+<div class="kpi-bar">
+<div class="kpi-card"><div class="kpi-label">Total SO Revenue</div><div class="kpi-value">$1,928,537</div><div class="kpi-delta">129 open SOs</div></div>
+<div class="kpi-card"><div class="kpi-label">3PL Revenue</div><div class="kpi-value">$543,233</div><div class="kpi-delta">13 SOs · 28.2% of total</div></div>
+<div class="kpi-card"><div class="kpi-label">3PL Freight Cost</div><div class="kpi-value">$27,732</div><div class="kpi-delta">5.1% of 3PL revenue</div></div>
+<div class="kpi-card"><div class="kpi-label">Blended Freight %</div><div class="kpi-value">5.1%</div><div class="kpi-delta delta-up">+1.6pp vs. 3.5% baseline</div></div>
+</div>
+    <table class="eff-tbl">
+      <thead><tr><th>Customer</th><th>SOs</th><th>Revenue</th><th>Freight</th><th>Freight %</th></tr></thead>
+      <tbody><tr><td>AWG - Gulf Coast, LA</td><td>1</td><td>$17,341</td><td>$2,090</td><td class="pct-red">12.0%</td></tr>
+<tr><td>AWG - Springfield</td><td>1</td><td>$16,177</td><td>$1,880</td><td class="pct-red">11.6%</td></tr>
+<tr><td>SuperValu Champaign, IL</td><td>3</td><td>$82,708</td><td>$6,000</td><td class="pct-red">7.3%</td></tr>
+<tr><td>UNFI Stockton, CA</td><td>1</td><td>$75,548</td><td>$5,300</td><td class="pct-red">7.0%</td></tr>
+<tr><td>SuperValu Hopkins, MN</td><td>1</td><td>$52,101</td><td>$3,125</td><td class="pct-yellow">6.0%</td></tr>
+<tr><td>Redner's Warehouse Markets</td><td>1</td><td>$27,040</td><td>$1,200</td><td class="pct-yellow">4.4%</td></tr>
+<tr><td>Meijer - Lansing, MI</td><td>2</td><td>$117,290</td><td>$3,900</td><td class="pct-green">3.3%</td></tr>
+<tr><td>Lipari Foods,Inc.</td><td>1</td><td>$51,602</td><td>$1,700</td><td class="pct-green">3.3%</td></tr>
+<tr><td>C&S: York</td><td>1</td><td>$46,032</td><td>$1,350</td><td class="pct-green">2.9%</td></tr>
+<tr><td>Warehouse South</td><td>1</td><td>$57,394</td><td>$1,188</td><td class="pct-green">2.1%</td></tr>
+<tr style="font-weight:700;border-top:2px solid var(--border);"><td>TOTAL (top 10)</td><td>13</td><td>$543,233</td><td>$27,732</td><td>5.1%</td></tr></tbody>
+    </table>
+    <div style="position:relative;" class="ch"><canvas id="freightEffChart"></canvas></div>
+  </div>
+</div>
+
+<!-- SECTION 5: DAT Spot Rate Market -->
+<div class="section">
+  <div class="section-hdr">📈 DAT Spot Rate Market</div>
+  <div class="section-body">
+    <div class="compact-wrap">
+      <div style="position:relative;" class="ch"><canvas id="spotChart"></canvas></div>
+      <div class="dat-kpis">
+        <div class="dat-kpi"><div class="lbl">Van Spot</div><div class="val">$2.84/mi</div><div class="sub">July 22 2026</div></div>
+        <div class="dat-kpi"><div class="lbl">Reefer Spot</div><div class="val">$2.61/mi</div><div class="sub">July 22 2026</div></div>
+        <div class="dat-kpi"><div class="lbl">Deep-Freeze</div><div class="val">$2.80/mi</div><div class="sub">Reefer +$0.19</div></div>
+        <div class="dat-kpi"><div class="lbl">Q2 Contract (van)</div><div class="val">~$2.40/mi</div><div class="sub">Blended avg</div></div>
+      </div>
+    </div>
+    <div style="font-size:.75rem;color:var(--muted);margin-top:8px;">Source: DAT Trendlines (via Scale Funding) — July 22 2026</div>
+  </div>
+</div>
+
+<!-- SECTION 6: Fuel Snapshot -->
+<div class="section">
+  <div class="section-hdr">⛽ Fuel Snapshot</div>
+  <div class="section-body">
+    <div class="compact-wrap">
+      <div style="position:relative;" class="ch"><canvas id="dieselChart"></canvas></div>
+      <div class="fuel-tbl-wrap">
+        <table class="fuel-tbl">
+          <thead><tr><th>PADD Region</th><th>$/gal</th><th>Trend</th></tr></thead>
+          <tbody>
+            <tr><td>PADD1B Northeast</td><td>$5.629</td><td>↔ Flat</td></tr>
+            <tr><td>PADD2 Midwest</td><td>$3.589</td><td>↔ Flat</td></tr>
+            <tr><td>PADD3 Southeast</td><td>$3.412</td><td>↔ Flat</td></tr>
+            <tr><td><strong>US Average</strong></td><td><strong>$3.798</strong></td><td>↔ Flat</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div style="font-size:.75rem;color:var(--muted);margin-top:8px;">Source: EIA Weekly Retail Diesel — latest available</div>
+  </div>
+</div>
+
+<!-- SECTION 6b: Contracted Rate History -->
+<div class="section">
+  <div class="section-hdr">📉 Contracted Rate History vs. Spot</div>
+  <div class="section-body">
+    <div style="position:relative;" class="ch" style="height:260px;"><canvas id="rateHistChart"></canvas></div>
+    <div style="font-size:.75rem;color:var(--muted);margin-top:8px;">
+      Contracted: avg best-available reefer rate across all outbound lanes ÷ miles · Spot: DAT reefer quarterly avg
+    </div>
+  </div>
+</div>
+
+<!-- SECTION 7: Market Intelligence -->
+<div class="section">
+  <div class="section-hdr">📰 Market Intelligence</div>
+  <div class="section-body">
+    <div class="grid-2">
+      <div class="news-card"><div class="news-headline"><a href="https://www.globenewswire.com/news-release/2026/04/23/3280055/0/en/ITS-Logistics-April-Supply-Chain-Report-Hormuz-Crisis-Strains-Freight-Markets-Heading-into-Q2.html" target="_blank" rel="noopener">Hormuz Crisis Strains Freight Markets Heading into Q2</a></div><div class="news-meta">GlobeNewsWire · Apr 23, 2026</div><div class="news-summary">The Strait of Hormuz disruption continues to drive diesel prices higher, pushing fuel surcharges up across the trucking industry. Carriers face increased cost pressure as diesel climbed above $5.40/gal in March — the highest since mid-2022.</div></div>
+      <div class="news-card"><div class="news-headline"><a href="https://www.thetrucker.com/trucking-news/business/dat-spot-capacity-tightens-further-in-latest-week" target="_blank" rel="noopener">DAT: Spot Capacity Tightens Further, Reefer Rates Shift</a></div><div class="news-meta">TheTrucker.com · Apr 2026</div><div class="news-summary">National reefer spot rates fell 4 cents to $2.35/mi but remain 45 cents above year-ago levels. Load-to-truck ratios hit 15.55 nationally as spring produce season boosts demand across the Southeast and Central Valley.</div></div>
+      <div class="news-card"><div class="news-headline"><a href="https://www.freightwaves.com/news/truckloads-tightness-persists-into-spring" target="_blank" rel="noopener">Truckload Rejection Rates Hold Above 13% — Highest Since 2022</a></div><div class="news-meta">FreightWaves · Apr 2026</div><div class="news-summary">Tender rejection rates remain elevated at 13–15%, signaling widespread capacity tightness. Shipment volumes in 2026 exceed both 2024 and 2025 levels, with steady growth continuing into April.</div></div>
+      <div class="news-card"><div class="news-headline"><a href="https://www.supplychaindive.com/news/ups-adds-temporary-surge-fee-to-us-imports-exports/818314/" target="_blank" rel="noopener">UPS Implements Surge Emergency Fee Amid Rising Fuel Costs</a></div><div class="news-meta">Supply Chain Dive · Apr 19, 2026</div><div class="news-summary">UPS rolled out emergency surcharges effective April 19 affecting premium services including Express and Express Freight. The fees come as shippers grapple with escalating fuel surcharges driven by regional conflicts and rising oil prices.</div></div>
+    </div>
+  </div>
+</div>
+
+</div><!-- /.main -->
+
+<script>
+function soTab(btn, id) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('tab-active'));
+  document.querySelectorAll('.tab-panel').forEach(p => p.style.display = 'none');
+  btn.classList.add('tab-active');
+  document.getElementById('tab-' + id).style.display = 'block';
+}
+</script>
+
+<script>
+// Section 4 — Freight Efficiency Chart
+var effLabels  = ["AWG - Gulf Coast, LA", "AWG - Springfield", "SuperValu Champaign, I", "UNFI Stockton, CA", "SuperValu Hopkins, MN", "Redner's Warehouse Mar", "Meijer - Lansing, MI", "Lipari Foods,Inc.", "C&S: York", "Warehouse South"];
+var effRevenue = [17341, 16177, 82708, 75548, 52101, 27040, 117290, 51602, 46032, 57394];
+var effPct     = [12.0, 11.6, 7.3, 7.0, 6.0, 4.4, 3.3, 3.3, 2.9, 2.1];
+new Chart(document.getElementById('freightEffChart'),{
+  data:{labels:effLabels,datasets:[
+    {type:'bar',label:'Revenue',data:effRevenue,backgroundColor:'#BFDBFE',yAxisID:'y',order:2},
+    {type:'line',label:'Freight %',data:effPct,borderColor:'#C0392B',backgroundColor:'rgba(192,57,43,.1)',yAxisID:'y2',tension:.3,pointRadius:4,order:1}
+  ]},
+  options:{responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{position:'top',labels:{font:{size:11}}}},
+    scales:{
+      y:{position:'left',ticks:{callback:v=>'$'+v.toLocaleString(),font:{size:10}},grid:{color:'#EEF0F5'}},
+      y2:{position:'right',ticks:{callback:v=>v+'%',font:{size:10}},grid:{drawOnChartArea:false},min:0,max:15}
+    }
+  }
+});
+
+// Section 5 — DAT Spot Rate Chart
+new Chart(document.getElementById('spotChart'),{
+  type:'line',
+  data:{labels:['Jan W1','Jan W3','Feb W1','Feb W3','Mar W1','Mar W3','Apr W1','Apr W3'],datasets:[
+    {label:'Van Spot ($/mi)',data:[2.71,2.78,2.85,2.91,2.95,2.99,2.99,2.99],borderColor:'#2E7DD6',tension:.3,pointRadius:3},
+    {label:'Reefer Spot ($/mi)',data:[2.18,2.24,2.30,2.37,2.39,2.41,2.38,2.35],borderColor:'#1A8A4A',tension:.3,pointRadius:3}
+  ]},
+  options:{responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{position:'top',labels:{font:{size:11}}}},
+    scales:{y:{ticks:{callback:v=>'$'+v.toFixed(2),font:{size:10}},grid:{color:'#EEF0F5'}},x:{ticks:{font:{size:10}}}}
+  }
+});
+
+// Section 6 — Diesel Chart
+new Chart(document.getElementById('dieselChart'),{
+  type:'line',
+  data:{labels:['Jan 20','Jan 27','Feb 3','Feb 10','Feb 17','Feb 24','Mar 3','Mar 10','Apr 7','Apr 14'],datasets:[
+    {label:'US Avg ($/gal)',data:[3.82,3.84,3.85,3.81,3.80,3.79,3.79,3.798,3.798,3.798],borderColor:'#C45C0A',tension:.3,pointRadius:3},
+    {label:'PADD1B NE ($/gal)',data:[5.58,5.60,5.62,5.61,5.63,5.62,5.63,5.629,5.629,5.629],borderColor:'#2E7DD6',tension:.3,pointRadius:3,borderDash:[4,3]}
+  ]},
+  options:{responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{position:'top',labels:{font:{size:11}}}},
+    scales:{y:{ticks:{callback:v=>'$'+v.toFixed(3),font:{size:10}},grid:{color:'#EEF0F5'}},x:{ticks:{font:{size:10}}}}
+  }
+});
+
+// Rate History Chart
+new Chart(document.getElementById('rateHistChart'), {
+  type: 'line',
+  data: {
+    labels: ["Q1 '25", "Q2 '25", "Q3 '25", "Q4 '25", "Q1 '26", "Q2 '26", "Q3 '26"],
+    datasets: [
+      {
+        label: 'Contracted $/mi (avg best)',
+        data: [2.059, 2.016, 1.976, 1.826, 2.038, 2.562, 2.528],
+        borderColor: '#1A8A4A',
+        backgroundColor: 'rgba(26,138,74,.08)',
+        fill: true,
+        tension: .3,
+        pointRadius: 5,
+      },
+      {
+        label: 'DAT Reefer Spot $/mi',
+        data: [2.04, 2.14, 2.19, 2.39, 2.61, 2.75, 2.8],
+        borderColor: '#C45C0A',
+        backgroundColor: 'rgba(196,92,10,.06)',
+        fill: true,
+        tension: .3,
+        pointRadius: 5,
+        borderDash: [5, 3],
+      }
+    ]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    interaction: { mode: 'index', intersect: false },
+    plugins: {
+      legend: { position: 'top', labels: { font: { size: 11 } } },
+      tooltip: {
+        callbacks: {
+          label: ctx => ctx.dataset.label + ': $' + ctx.parsed.y.toFixed(2) + '/mi'
+        }
+      }
+    },
+    scales: {
+      y: {
+        title: { display: true, text: '$/mi', font: { size: 10 }, color: 'var(--muted)' },
+        ticks: { callback: v => '$' + v.toFixed(2), font: { size: 10 } },
+        grid: { color: '#EEF0F5' }
+      },
+      x: { ticks: { font: { size: 10 } } }
+    }
+  }
+});
+</script>
+
+<script>
+// Leaflet Maps
+document.addEventListener('DOMContentLoaded',function(){
+  var o=[42.35,-71.06];
+  function initMap(id,pts){
+    var m=L.map(id,{zoomControl:false,attributionControl:false,dragging:false,scrollWheelZoom:false,doubleClickZoom:false,touchZoom:false});
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:10}).addTo(m);
+    var p=[o].concat(pts);
+    L.polyline(p,{color:'#2E7DD6',weight:2.5,dashArray:'6,4',opacity:.85}).addTo(m);
+    L.circleMarker(o,{radius:5,color:'#1A8A4A',fillColor:'#1A8A4A',fillOpacity:1}).addTo(m);
+    L.circleMarker(p[p.length-1],{radius:5,color:'#C0392B',fillColor:'#C0392B',fillOpacity:1}).addTo(m);
+    m.fitBounds(L.featureGroup(p.map(function(x){return L.marker(x);})).getBounds().pad(.25));
+  }
+    initMap('map-bunge', [[41.77,-72.69],[37.54,-77.44],[35.23,-80.84],[33.75,-84.39],[34.61,-86.98]]);
+  initMap('map-irice', [[41.31,-72.93],[40.71,-74.01],[39.95,-75.17]]);
+  initMap('map-golden', [[41.31,-72.93],[40.71,-74.01],[39.95,-75.17],[40.04,-76.31]]);
+  initMap('map-delval', [[41.31,-72.93],[40.71,-74.01],[39.97,-74.95]]);
+  initMap('map-stratas', [[42.65,-73.76],[41.50,-81.69],[41.59,-87.40],[39.94,-91.41]]);
+  initMap('map-jokey', [[42.65,-73.76],[41.50,-81.69],[42.32,-83.05],[43.73,-82.74],[43.75,-81.71]]);
+});
+</script>
+</body>
+</html>
